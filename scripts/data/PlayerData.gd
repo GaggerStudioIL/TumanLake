@@ -5031,6 +5031,90 @@ func set_progression(saved_level: int, saved_xp: int) -> void:
 
 	refresh_waterbody_unlocks()
 
+func apply_test_unlock_profile(target_money: float = 4000.0, target_level: int = 30) -> bool:
+	var changed := false
+	var desired_level := clampi(int(target_level), 1, get_progression_max_beta_level())
+	if level < desired_level:
+		set_progression(desired_level, 0)
+		changed = true
+
+	if money < target_money:
+		money = target_money
+		changed = true
+
+	var expected_skill_points := calculate_total_skill_points_for_level(level)
+	if total_skill_points_earned < expected_skill_points:
+		var spent_skill_points := get_total_spent_skill_points()
+		total_skill_points_earned = maxi(expected_skill_points, spent_skill_points)
+		skill_points = maxi(skill_points, total_skill_points_earned - spent_skill_points)
+		changed = true
+
+	var claimed_before := claimed_level_rewards.size()
+	mark_level_rewards_claimed_through(level)
+	if claimed_level_rewards.size() != claimed_before:
+		changed = true
+
+	if _ensure_test_unlock_tackle_inventory():
+		changed = true
+	if sync_progression_unlocks():
+		changed = true
+	return changed
+
+func _ensure_test_unlock_tackle_inventory() -> bool:
+	var changed := false
+	for catalog_item in get_tackle_catalog_items("all"):
+		if typeof(catalog_item) != TYPE_DICTIONARY:
+			continue
+		var item: Dictionary = catalog_item
+		if _is_beta_hidden_tackle_item(item):
+			continue
+		var item_id := str(item.get("id", ""))
+		if item_id == "":
+			continue
+		if _ensure_owned_catalog_item_min_quantity(item_id, _get_test_unlock_item_quantity(item)):
+			changed = true
+	return changed
+
+func _get_test_unlock_item_quantity(item: Dictionary) -> int:
+	var category := str(item.get("category", item.get("type", ""))).strip_edges().to_lower()
+	match category:
+		"bait":
+			return 100
+		"line", "leader", "hook", "lure", "spoon", "wobbler", "spinner_bait", "feeder_rig":
+			return 25
+		_:
+			return 1
+
+func _ensure_owned_catalog_item_min_quantity(item_id: String, min_quantity: int) -> bool:
+	min_quantity = maxi(min_quantity, 1)
+	for i in owned_items.size():
+		if typeof(owned_items[i]) != TYPE_DICTIONARY:
+			continue
+		var owned_item: Dictionary = owned_items[i]
+		if str(owned_item.get("id", "")) != item_id:
+			continue
+		var current_quantity := maxi(int(owned_item.get("quantity", 0)), 0)
+		var target_quantity := maxi(current_quantity, min_quantity)
+		var normalized_item := _make_owned_catalog_item(item_id, target_quantity)
+		if normalized_item.is_empty():
+			return false
+		normalized_item["quantity"] = target_quantity
+		var owned_stats: Dictionary = owned_item.get("stats", {}) if typeof(owned_item.get("stats", {})) == TYPE_DICTIONARY else {}
+		var should_refresh := current_quantity < min_quantity or float(owned_stats.get("durability", 1.0)) < 1.0
+		should_refresh = should_refresh or str(owned_item.get("name", "")) != str(normalized_item.get("name", ""))
+		should_refresh = should_refresh or int(owned_item.get("required_level", 1)) != int(normalized_item.get("required_level", 1))
+		if not should_refresh:
+			return false
+		owned_items[i] = normalized_item
+		_refresh_current_tackle_from_owned_item(normalized_item)
+		return true
+
+	var new_item := _make_owned_catalog_item(item_id, min_quantity)
+	if new_item.is_empty():
+		return false
+	owned_items.append(new_item)
+	return true
+
 func has_skill(skill_id: String) -> bool:
 	return get_skill_rank(skill_id) > 0
 

@@ -6,7 +6,7 @@
 ## Текущий статус
 
 Статус: Closed Beta preparation
-Текущая версия: v0.1.0-beta.6
+Текущая версия: v0.1.0-beta.7
 Основной рабочий водоём: Озеро Агамим
 
 В текущем beta scope:
@@ -34,8 +34,8 @@
 
 - Godot 4.6.x
 - Режим проекта: Mobile
-- Основная сцена запускается через intro:
-  res://scenes/intro/IntroCinematic.tscn
+- Основная сцена запускается через loading screen:
+  res://scenes/loading/LoadingScreen.tscn
 
 ## Как открыть проект
 
@@ -66,6 +66,17 @@
 - docs/TESTER_GUIDE.md — инструкция для тестеров и начальника ЗБТ.
 - docs/CHANGELOG.md — список изменений по beta-версиям.
 
+## Changelog
+
+### v0.1.0-beta.7 — Harbor UI & Loading Screen Update
+
+- Обновлена загрузочная картинка и добавлен прогресс загрузки, который заполняется во время threaded load.
+- Переработан раздел “Гавань”: вкладка “Цены” получила таблицу по референсу с поиском, спросом, графиком динамики, прогнозом, максимумом/минимумом и ценой.
+- Обновлены панели “Садок” и “Мудрый совет” в гавани с уже имеющимися иконками рыбы, веса, монет и садка.
+- Исправлены верхние HUD-панели: монеты, репутация и XP лучше помещают длинные значения, а тап по XP/погоде открывает нужные окна.
+- Добавлен тестовый профиль закрытой проверки: уровень 30, 4000 монет, репутация поставщиков и базовый набор предметов для быстрой проверки новых разделов.
+- Android export обновлён до `RybnoeMesto_0.1.0-beta.7.apk`, `version/name="0.1.0-beta.7"`, `version/code=551`.
+
 ## Правила beta scope
 
 В текущей beta-версии основным рабочим водоёмом является Озеро Агамим.
@@ -95,6 +106,7 @@ v0.1.0-beta.3
 v0.1.0-beta.4
 v0.1.0-beta.5
 v0.1.0-beta.6
+v0.1.0-beta.7
 v0.1.1-beta.1
 
 ## BuildConfig
@@ -110,6 +122,7 @@ scripts/core/BuildConfig.gd
 - ENABLE_WATER_DEBUG_VISUALS
 - SPINNING_ENABLED
 - ENABLE_SPINNING_TEST_MODE
+- ENABLE_TEST_UNLOCK_PROFILE
 
 Перед beta-сборкой убедиться, что:
 - IS_BETA_BUILD = true
@@ -119,6 +132,7 @@ scripts/core/BuildConfig.gd
 - ENABLE_WATER_DEBUG_VISUALS = false
 - SPINNING_ENABLED = true
 - ENABLE_SPINNING_TEST_MODE = false
+- ENABLE_TEST_UNLOCK_PROFILE = true для текущего tester-билда beta.7
 
 ## Перед отправкой билда тестерам
 

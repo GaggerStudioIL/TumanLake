@@ -31,9 +31,13 @@ const SUPPLIER_SIGN_PATHS := {
 const RESTAURANT_BONUS_ICON_PATH := "res://assets/ui/harbor/icons/bonus_gold.png"
 const RESTAURANT_FISH_ICON_PATH := "res://assets/ui/harbor/icons/fish_gold.png"
 const CLOSE_BUTTON_PATH := "res://assets/ui/harbor/icons/close_but.png"
+const PLAYER_AVATAR_FALLBACK_PATH := "res://assets/ui/ux/fishing_spot/avatar.png"
+const PLAYER_LEVEL_ICON_PATH := "res://assets/ui/ux/fishing_spot/level_icon.png"
 const KEEPNET_FISH_ICON_PATH := "res://assets/ui/harbor/icons/keepnet_fish.png"
 const KEEPNET_WEIGHT_ICON_PATH := "res://assets/ui/harbor/icons/keepnet_weight.png"
 const KEEPNET_MONEY_ICON_PATH := "res://assets/ui/ux/fishing_spot/money_coin.png"
+const KEEPNET_BACKGROUND_PATH := "res://assets/ui/ux/fishing_spot/keepnet.png"
+const PLAYER_REPUTATION_ICON_PATH := "res://assets/ui/harbor/icons/bonus_gold.png"
 const ADVICE_FISHERMAN_PATH := "res://assets/ui/harbor/icons/advice_fisherman.png"
 const CONTRACT_ICON_PATHS := {
 	"easy": {
@@ -57,6 +61,7 @@ const MarketHistoryChartScript := preload("res://scripts/ui/MarketHistoryChart.g
 const EmptyStateCardScript := preload("res://scripts/ui/components/EmptyStateCard.gd")
 const PriceLabelScript := preload("res://scripts/ui/components/PriceLabel.gd")
 const StatusBadgeScript := preload("res://scripts/ui/components/StatusBadge.gd")
+const MarketSparklineScript := preload("res://scripts/ui/components/MarketSparkline.gd")
 
 var main
 var current_section := SECTION_SALE
@@ -64,10 +69,12 @@ var selected_fish: Dictionary = {}
 var selected_buyers: Dictionary = {}
 var selected_bulk_buyer_id := ""
 var selected_contract_supplier_id := ""
+var market_search_query := ""
 var harbor_texture_cache: Dictionary = {}
 
 var background_texture: TextureRect
 var dim_layer: ColorRect
+var header_stats_box: HBoxContainer
 var title_label: Label
 var close_button: TextureButton
 var tabs_container: HBoxContainer
@@ -149,11 +156,12 @@ func refresh() -> void:
 			selected_fish.clear()
 			selected_buyers.clear()
 	_sanitize_selection()
+	_refresh_header_stats()
 	_refresh_tabs()
 	_clear_children(section_content)
 	_clear_children(sidebar_content)
 	section_title_label.text = _get_section_title(current_section)
-	section_title_label.visible = current_section != SECTION_CONTRACTS
+	section_title_label.visible = false
 	section_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if current_section == SECTION_CONTRACTS else ScrollContainer.SCROLL_MODE_AUTO
 	section_content.add_theme_constant_override("separation", 6 if current_section == SECTION_CONTRACTS else 9)
 	footer_panel.visible = current_section == SECTION_SALE
@@ -169,7 +177,7 @@ func refresh() -> void:
 			_build_contracts_sidebar()
 		SECTION_MARKET:
 			_build_market_section()
-			_build_harbor_sidebar("Рынок", "Высокий спрос усиливает цену до расчёта бонусов покупателя и свежести.")
+			_build_market_sidebar()
 	if main != null and main.has_method("refresh_mobile_scroll_helper"):
 		main.refresh_mobile_scroll_helper()
 
@@ -218,22 +226,39 @@ func _ensure_nodes() -> void:
 	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 
-	var header := HBoxContainer.new()
+	var header := Control.new()
 	header.name = "HarborHeader"
 	header.custom_minimum_size = Vector2(0.0, 46.0)
-	header.add_theme_constant_override("separation", 12)
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(header)
 
-	var header_spacer_left := Control.new()
-	header_spacer_left.custom_minimum_size = Vector2(42.0, 1.0)
-	header.add_child(header_spacer_left)
+	header_stats_box = HBoxContainer.new()
+	header_stats_box.name = "HarborHeaderStats"
+	header_stats_box.anchor_left = 0.0
+	header_stats_box.anchor_right = 0.0
+	header_stats_box.anchor_top = 0.5
+	header_stats_box.anchor_bottom = 0.5
+	header_stats_box.offset_left = 0.0
+	header_stats_box.offset_right = 456.0
+	header_stats_box.offset_top = -20.0
+	header_stats_box.offset_bottom = 20.0
+	header_stats_box.custom_minimum_size = Vector2(456.0, 40.0)
+	header_stats_box.add_theme_constant_override("separation", 6)
+	header.add_child(header_stats_box)
 
 	title_label = Label.new()
 	title_label.name = "HarborTitle"
-	title_label.text = "Рыбная гавань"
+	title_label.text = "Гавань"
+	title_label.anchor_left = 0.0
+	title_label.anchor_right = 1.0
+	title_label.anchor_top = 0.0
+	title_label.anchor_bottom = 1.0
+	title_label.offset_left = 456.0
+	title_label.offset_right = -48.0
+	title_label.offset_top = 0.0
+	title_label.offset_bottom = 0.0
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.add_theme_font_size_override("font_size", 28)
 	title_label.add_theme_color_override("font_color", Color(0.95, 1.0, 0.94, 1.0))
 	header.add_child(title_label)
@@ -246,8 +271,15 @@ func _ensure_nodes() -> void:
 	close_button.texture_pressed = close_button.texture_normal
 	close_button.ignore_texture_size = true
 	close_button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	close_button.anchor_left = 1.0
+	close_button.anchor_right = 1.0
+	close_button.anchor_top = 0.5
+	close_button.anchor_bottom = 0.5
+	close_button.offset_left = -34.0
+	close_button.offset_right = -6.0
+	close_button.offset_top = -14.0
+	close_button.offset_bottom = 14.0
 	close_button.custom_minimum_size = Vector2(28.0, 28.0)
-	close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_apply_close_icon_button_style(close_button)
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
@@ -335,7 +367,7 @@ func _ensure_nodes() -> void:
 
 	sidebar_panel = Panel.new()
 	sidebar_panel.name = "HarborSidebarPanel"
-	sidebar_panel.custom_minimum_size = Vector2(224.0, 0.0)
+	sidebar_panel.custom_minimum_size = Vector2(248.0, 0.0)
 	sidebar_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_apply_harbor_blue_frame(sidebar_panel)
 	body.add_child(sidebar_panel)
@@ -343,9 +375,9 @@ func _ensure_nodes() -> void:
 	sidebar_scroll = ScrollContainer.new()
 	sidebar_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sidebar_scroll.offset_left = 10.0
-	sidebar_scroll.offset_top = 12.0
+	sidebar_scroll.offset_top = 8.0
 	sidebar_scroll.offset_right = -10.0
-	sidebar_scroll.offset_bottom = -12.0
+	sidebar_scroll.offset_bottom = -8.0
 	sidebar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sidebar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	sidebar_panel.add_child(sidebar_scroll)
@@ -359,12 +391,166 @@ func _ensure_nodes() -> void:
 	_ui_ready = true
 
 
+func _refresh_header_stats() -> void:
+	if header_stats_box == null:
+		return
+	_clear_children(header_stats_box)
+
+	var player_data: Node = get_node_or_null("/root/PlayerData")
+	var level := 1
+	var current_xp := 0
+	var xp_to_next_level := 1
+	var money := 0.0
+	var avatar_texture: Texture2D = null
+	if player_data != null:
+		level = int(player_data.get("level"))
+		current_xp = int(player_data.get("current_xp"))
+		xp_to_next_level = maxi(int(player_data.get("xp_to_next_level")), 1)
+		money = float(player_data.get("money"))
+		if player_data.has_method("get_selected_avatar_small_texture"):
+			avatar_texture = player_data.call("get_selected_avatar_small_texture") as Texture2D
+	if avatar_texture == null:
+		avatar_texture = _get_harbor_texture(PLAYER_AVATAR_FALLBACK_PATH)
+
+	header_stats_box.add_child(_create_header_avatar(avatar_texture))
+	header_stats_box.add_child(_create_header_level_badge(level, current_xp, xp_to_next_level))
+	header_stats_box.add_child(_create_header_stat_badge(KEEPNET_MONEY_ICON_PATH, _format_header_money(money), "", 98.0))
+	header_stats_box.add_child(_create_header_stat_badge(PLAYER_REPUTATION_ICON_PATH, "Репутация %d" % _get_total_reputation_value(), "", 164.0))
+
+
+func _create_header_avatar(texture: Texture2D) -> Panel:
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(38.0, 38.0)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override("panel", _make_style(Color(0.020, 0.038, 0.040, 0.70), Color(0.72, 0.92, 0.90, 0.42), 19, 2, Color(0.0, 0.0, 0.0, 0.22)))
+
+	if texture != null:
+		var portrait := TextureRect.new()
+		portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+		portrait.offset_left = 4.0
+		portrait.offset_top = 4.0
+		portrait.offset_right = -4.0
+		portrait.offset_bottom = -4.0
+		portrait.texture = texture
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		card.add_child(portrait)
+	return card
+
+
+func _create_header_level_badge(level: int, current_xp: int, xp_to_next_level: int) -> Panel:
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(126.0, 34.0)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.clip_contents = true
+	card.add_theme_stylebox_override("panel", _make_tight_style(Color(0.030, 0.034, 0.030, 0.74), Color(0.90, 0.96, 0.92, 0.35), 13, 1, 3, Color(0.0, 0.0, 0.0, 0.24)))
+
+	var progress_ratio := clampf(float(maxi(current_xp, 0)) / float(maxi(xp_to_next_level, 1)), 0.0, 1.0)
+	var fill := Panel.new()
+	fill.anchor_left = 0.0
+	fill.anchor_right = 0.0
+	fill.anchor_top = 0.0
+	fill.anchor_bottom = 1.0
+	fill.offset_left = 30.0
+	fill.offset_right = 30.0 + 88.0 * progress_ratio
+	fill.offset_top = 5.0
+	fill.offset_bottom = -5.0
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.add_theme_stylebox_override("panel", _make_tight_style(Color(0.72, 0.05, 0.48, 0.28), Color.TRANSPARENT, 10, 0, 0, Color.TRANSPARENT))
+	card.add_child(fill)
+
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_top = 3.0
+	row.offset_right = -8.0
+	row.offset_bottom = -3.0
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	card.add_child(row)
+
+	var icon_texture := _get_harbor_texture(PLAYER_LEVEL_ICON_PATH)
+	if icon_texture != null:
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(20.0, 20.0)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.texture = icon_texture
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+
+	var level_label := _make_label("%d Lvl" % level, 13, Color(0.98, 1.0, 0.94, 1.0))
+	level_label.custom_minimum_size = Vector2(43.0, 0.0)
+	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_label.clip_text = true
+	level_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(level_label)
+
+	var exp_label := _make_label("%d exp" % current_xp, 10, Color(1.0, 0.52, 0.96, 0.98))
+	exp_label.custom_minimum_size = Vector2(42.0, 0.0)
+	exp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	exp_label.clip_text = true
+	exp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(exp_label)
+	return card
+
+
+func _create_header_stat_badge(icon_path: String, main_text: String, detail_text: String, min_width: float) -> Panel:
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(min_width, 34.0)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override("panel", _make_style(Color(0.030, 0.034, 0.030, 0.72), Color(0.90, 0.96, 0.92, 0.35), 13, 3, Color(0.0, 0.0, 0.0, 0.24)))
+
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_top = 4.0
+	row.offset_right = -8.0
+	row.offset_bottom = -4.0
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	card.add_child(row)
+
+	var icon_texture := _get_harbor_texture(icon_path)
+	if icon_texture != null:
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(20.0, 20.0)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.texture = icon_texture
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+
+	var text_box := VBoxContainer.new()
+	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	text_box.add_theme_constant_override("separation", 0)
+	row.add_child(text_box)
+
+	var main_label := _make_label(main_text, 14, Color(0.96, 1.0, 0.94, 1.0))
+	main_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	main_label.clip_text = true
+	main_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	text_box.add_child(main_label)
+
+	if not detail_text.is_empty():
+		var detail_label := _make_label(detail_text, 10, Color(1.0, 0.62, 0.92, 0.96))
+		detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		detail_label.clip_text = true
+		detail_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		text_box.add_child(detail_label)
+
+	return card
+
+
 func _refresh_tabs() -> void:
 	_clear_children(tabs_container)
 	var tabs := [
 		[SECTION_SALE, "Продажа улова"],
 		[SECTION_CONTRACTS, "Покупатели"],
-		[SECTION_MARKET, "Цены рынка"]
+		[SECTION_MARKET, "Цены"]
 	]
 	for tab in tabs:
 		var button := Button.new()
@@ -1874,72 +2060,250 @@ func _get_contract_time_summary_text(contract: Dictionary, completed: bool) -> S
 
 
 func _build_market_section() -> void:
-	var timer := _make_label("Цены обновятся через: %s" % _get_market_refresh_text(), 14, Color(0.74, 0.92, 0.88, 0.98))
-	timer.custom_minimum_size = Vector2(0.0, 26.0)
-	section_content.add_child(timer)
-
-	var market_manager: Node = get_node_or_null("/root/DynamicMarketManager")
-	var items: Array = []
-	if market_manager != null and market_manager.has_method("get_market_snapshot"):
-		var value = market_manager.call("get_market_snapshot", 30)
-		if value is Array:
-			items = value
+	var items := _get_market_items(30)
+	section_content.add_child(_create_market_table_header())
 	if items.is_empty():
 		_add_empty_card(section_content, "Рынок пока пуст", "Данные спроса появятся после инициализации рынка.")
 		return
 
+	var query := market_search_query.strip_edges().to_lower()
+	var visible_count := 0
 	for item in items:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
-		var fish_id := str(item.get("fish_id", ""))
-		var today := float(item.get("demand", 1.0))
-		var yesterday := _get_previous_market_demand(fish_id)
-		var trend_key := _get_market_trend_key(today, yesterday)
-		var color := _get_market_trend_color(trend_key)
-		section_content.add_child(_create_market_card(fish_id, str(item.get("fish_name", fish_id)), today, yesterday, trend_key, color))
+		var market_item := item as Dictionary
+		var fish_id := str(market_item.get("fish_id", ""))
+		var fish_name := str(market_item.get("fish_name", fish_id))
+		if not query.is_empty() and fish_name.to_lower().find(query) < 0 and fish_id.to_lower().find(query) < 0:
+			continue
+		section_content.add_child(_create_market_table_row(market_item))
+		visible_count += 1
+	if visible_count <= 0:
+		_add_empty_card(section_content, "Ничего не найдено", "Попробуй другое название рыбы.")
 
 
-func _create_market_card(fish_id: String, fish_name: String, today: float, yesterday: float, trend_key: String, trend_color: Color) -> Button:
-	var card := Button.new()
-	card.text = ""
-	card.custom_minimum_size = Vector2(0.0, 88.0)
+func _get_market_items(limit: int) -> Array:
+	var market_manager: Node = get_node_or_null("/root/DynamicMarketManager")
+	if market_manager != null and market_manager.has_method("get_market_snapshot"):
+		var value = market_manager.call("get_market_snapshot", limit)
+		if value is Array:
+			return value
+	return []
+
+
+func _create_market_table_header() -> Panel:
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(0.0, 58.0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.focus_mode = Control.FOCUS_NONE
-	_apply_market_card_style(card, trend_color)
-	card.pressed.connect(_open_market_history_popup.bind(fish_id, fish_name, today, yesterday))
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
-	var title := _make_label(fish_name, 16, Color(0.95, 1.0, 0.92, 1.0))
-	title.position = Vector2(14.0, 10.0)
-	title.size = Vector2(300.0, 24.0)
-	title.clip_text = true
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	card.add_child(title)
-	var data := _make_label("Сегодня: x%.2f\nВчера: x%.2f" % [today, yesterday], 13, Color(0.78, 0.90, 0.84, 0.96))
-	data.position = Vector2(14.0, 40.0)
-	data.size = Vector2(320.0, 34.0)
-	data.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(data)
-	var trend_icon := _create_market_trend_icon(trend_key, trend_color)
-	trend_icon.anchor_left = 1.0
-	trend_icon.anchor_right = 1.0
-	trend_icon.offset_left = -56.0
-	trend_icon.offset_top = 24.0
-	trend_icon.offset_right = -22.0
-	trend_icon.offset_bottom = 58.0
-	card.add_child(trend_icon)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 0.0
+	row.offset_top = 2.0
+	row.offset_right = 0.0
+	row.offset_bottom = -3.0
+	row.add_theme_constant_override("separation", 6)
+	card.add_child(row)
 
-	var hint := _make_label("История", 11, Color(0.60, 0.78, 0.74, 0.88))
-	hint.anchor_left = 1.0
-	hint.anchor_right = 1.0
-	hint.offset_left = -106.0
-	hint.offset_top = 58.0
-	hint.offset_right = -20.0
-	hint.offset_bottom = 78.0
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(hint)
+	var search := LineEdit.new()
+	search.text = market_search_query
+	search.placeholder_text = "поиск"
+	search.custom_minimum_size = Vector2(170.0, 38.0)
+	search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	search.add_theme_font_size_override("font_size", 15)
+	search.add_theme_color_override("font_color", Color(0.92, 0.96, 0.92, 1.0))
+	search.add_theme_color_override("font_placeholder_color", Color(0.92, 0.96, 0.92, 0.54))
+	search.add_theme_stylebox_override("normal", _make_tight_style(Color(0.04, 0.04, 0.04, 0.82), Color(0.90, 0.96, 0.92, 0.35), 12, 1, 3, Color(0.0, 0.0, 0.0, 0.24)))
+	search.add_theme_stylebox_override("focus", _make_tight_style(Color(0.05, 0.06, 0.055, 0.94), Color(0.18, 0.78, 1.0, 0.80), 12, 1, 4, Color(0.0, 0.75, 1.0, 0.14)))
+	search.text_changed.connect(_on_market_search_changed)
+	row.add_child(search)
+
+	row.add_child(_create_market_header_label("спрос", 82.0))
+	row.add_child(_create_market_header_label("динамика цен      прогноз", 0.0))
+	row.add_child(_create_market_header_label("макс\nмин", 50.0))
+	row.add_child(_create_market_header_label("цена", 58.0))
+
+	var line := ColorRect.new()
+	line.anchor_left = 0.0
+	line.anchor_right = 1.0
+	line.anchor_top = 1.0
+	line.anchor_bottom = 1.0
+	line.offset_left = 0.0
+	line.offset_right = 0.0
+	line.offset_top = -1.0
+	line.offset_bottom = 0.0
+	line.color = Color(0.92, 0.98, 0.94, 0.82)
+	card.add_child(line)
 	return card
+
+
+func _create_market_header_label(text: String, min_width: float) -> Label:
+	var label := _make_label(text, 18 if text.find("\n") < 0 else 15, Color(0.08, 0.78, 1.0, 1.0))
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if min_width > 0.0:
+		label.custom_minimum_size = Vector2(min_width, 0.0)
+	else:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
+
+
+func _on_market_search_changed(text: String) -> void:
+	market_search_query = text
+	call_deferred("refresh")
+
+
+func _create_market_table_row(item: Dictionary) -> Panel:
+	var fish_id := str(item.get("fish_id", ""))
+	var fish_name := str(item.get("fish_name", fish_id))
+	var today := float(item.get("demand", 1.0))
+	var yesterday := _get_previous_market_demand(fish_id)
+	var trend_key := _get_market_trend_key(today, yesterday)
+	var trend_color := _get_market_trend_color(trend_key)
+	var history := _get_market_history(fish_id, 7, today, yesterday)
+	var values := _get_market_history_values(history)
+	var stats := _get_market_history_stats(values, today)
+	var unit_price := _get_market_unit_price(item, today)
+	var max_price := _get_market_unit_price(item, float(stats.get("max", today)))
+	var min_price := _get_market_unit_price(item, float(stats.get("min", today)))
+
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(0.0, 112.0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _make_tight_style(Color(0.0, 0.0, 0.0, 0.02), Color.TRANSPARENT, 0, 0, 0, Color.TRANSPARENT))
+
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 0.0
+	row.offset_top = 5.0
+	row.offset_right = 0.0
+	row.offset_bottom = -6.0
+	row.add_theme_constant_override("separation", 6)
+	card.add_child(row)
+
+	var fish_box := VBoxContainer.new()
+	fish_box.custom_minimum_size = Vector2(170.0, 0.0)
+	fish_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	fish_box.add_theme_constant_override("separation", 2)
+	row.add_child(fish_box)
+
+	var name_label := _make_label(fish_name, 18, Color(1.0, 0.93, 0.34, 1.0))
+	name_label.custom_minimum_size = Vector2(0.0, 27.0)
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	fish_box.add_child(name_label)
+
+	var fish_texture := _get_fish_texture(fish_id)
+	if fish_texture != null:
+		var fish_image := TextureRect.new()
+		fish_image.custom_minimum_size = Vector2(160.0, 62.0)
+		fish_image.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fish_image.texture = fish_texture
+		fish_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fish_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		fish_box.add_child(fish_image)
+
+	var demand_box := HBoxContainer.new()
+	demand_box.custom_minimum_size = Vector2(82.0, 0.0)
+	demand_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	demand_box.add_theme_constant_override("separation", 5)
+	row.add_child(demand_box)
+
+	var demand_label := _make_label(_get_market_demand_title(today), 17, Color(0.94, 0.96, 0.94, 1.0))
+	demand_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	demand_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	demand_label.clip_text = true
+	demand_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	demand_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	demand_box.add_child(demand_label)
+	demand_box.add_child(_create_market_icon(KEEPNET_MONEY_ICON_PATH, 22.0))
+
+	row.add_child(_create_market_vertical_separator())
+
+	var chart := MarketSparklineScript.new()
+	chart.custom_minimum_size = Vector2(170.0, 0.0)
+	chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chart.call("setup", values, trend_color)
+	row.add_child(chart)
+
+	row.add_child(_create_market_vertical_separator())
+
+	var minmax_box := VBoxContainer.new()
+	minmax_box.custom_minimum_size = Vector2(50.0, 0.0)
+	minmax_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	minmax_box.add_theme_constant_override("separation", 3)
+	row.add_child(minmax_box)
+	var max_label := _make_label(str(max_price), 19, Color(0.96, 1.0, 0.96, 1.0))
+	max_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	minmax_box.add_child(max_label)
+	var trend_icon := _create_market_trend_icon(trend_key, trend_color)
+	trend_icon.custom_minimum_size = Vector2(28.0, 28.0)
+	trend_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	minmax_box.add_child(trend_icon)
+	var min_label := _make_label(str(min_price), 19, Color(0.96, 1.0, 0.96, 1.0))
+	min_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	minmax_box.add_child(min_label)
+
+	row.add_child(_create_market_vertical_separator())
+
+	var price_box := VBoxContainer.new()
+	price_box.custom_minimum_size = Vector2(58.0, 0.0)
+	price_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	price_box.add_theme_constant_override("separation", 2)
+	row.add_child(price_box)
+	var price_label := _make_label(str(unit_price), 28, Color(0.08, 0.78, 1.0, 1.0))
+	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price_box.add_child(price_label)
+	price_box.add_child(_create_market_icon(KEEPNET_MONEY_ICON_PATH, 34.0))
+
+	var line := ColorRect.new()
+	line.anchor_left = 0.0
+	line.anchor_right = 1.0
+	line.anchor_top = 1.0
+	line.anchor_bottom = 1.0
+	line.offset_left = 0.0
+	line.offset_right = 0.0
+	line.offset_top = -1.0
+	line.offset_bottom = 0.0
+	line.color = Color(0.92, 0.98, 0.94, 0.78)
+	card.add_child(line)
+	return card
+
+
+func _create_market_vertical_separator() -> ColorRect:
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(1.0, 94.0)
+	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	line.color = Color(0.92, 0.98, 0.94, 0.74)
+	return line
+
+
+func _create_market_icon(icon_path: String, size_value: float) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(size_value, size_value)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.texture = _get_harbor_texture(icon_path)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return icon
+
+
+func _get_market_demand_title(value: float) -> String:
+	if value >= 1.65:
+		return "Высокий"
+	if value <= 0.95:
+		return "Низкий"
+	return "Средний"
+
+
+func _get_market_unit_price(item: Dictionary, demand: float) -> int:
+	var base_price := float(item.get("basePricePerKg", item.get("price_per_kg", 1.0)))
+	return maxi(roundi(base_price * maxf(demand, 0.0)), 1)
 
 
 func _get_market_trend_key(today: float, yesterday: float) -> String:
@@ -2038,6 +2402,66 @@ func _create_reputation_card(item: Dictionary, rep: Dictionary, current: int, ne
 	return card
 
 
+func _build_market_sidebar() -> void:
+	_add_sidebar_title("Садок")
+	sidebar_content.add_child(_create_keepnet_sidebar_card())
+	sidebar_content.add_child(_create_market_advice_sidebar_card(_get_market_items(8)))
+
+
+func _create_market_advice_sidebar_card(items: Array) -> Panel:
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(0.0, 174.0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.clip_contents = true
+	_apply_card(card, Color(0.54, 0.90, 1.0, 0.96))
+
+	var portrait_texture := _get_harbor_texture(ADVICE_FISHERMAN_PATH)
+	if portrait_texture != null:
+		var portrait := TextureRect.new()
+		portrait.texture = portrait_texture
+		portrait.position = Vector2(4.0, 48.0)
+		portrait.size = Vector2(82.0, 112.0)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		card.add_child(portrait)
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 86.0
+	box.offset_top = 12.0
+	box.offset_right = -10.0
+	box.offset_bottom = -10.0
+	box.add_theme_constant_override("separation", 7)
+	card.add_child(box)
+
+	var title := _make_label("Мудрый совет", 19, Color(0.08, 0.78, 1.0, 1.0))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(title)
+
+	var body := _make_label(_get_market_sidebar_advice_text(items), 15, Color(0.92, 0.98, 0.94, 0.98))
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(body)
+	return card
+
+
+func _get_market_sidebar_advice_text(items: Array) -> String:
+	for value in items:
+		if typeof(value) != TYPE_DICTIONARY:
+			continue
+		var item: Dictionary = value as Dictionary
+		var fish_name := str(item.get("fish_name", item.get("fish_id", "рыбу")))
+		var demand := float(item.get("demand", 1.0))
+		if demand >= 1.65:
+			return "Цены на %s держатся крепко, как твой червяк на крючке." % fish_name
+		if demand <= 0.95:
+			return "%s сегодня берут вяло. Подожди спрос или продай по контракту." % fish_name
+	return "Спроси рынок перед продажей: спрос меняет цену каждый день."
+
+
 func _build_contracts_sidebar() -> void:
 	_add_sidebar_title("Садок")
 	sidebar_content.add_child(_create_keepnet_sidebar_card())
@@ -2047,21 +2471,36 @@ func _build_contracts_sidebar() -> void:
 func _create_keepnet_sidebar_card() -> Panel:
 	var summary := _get_keepnet_sidebar_summary()
 	var card := Panel.new()
-	card.custom_minimum_size = Vector2(0.0, 172.0)
+	card.custom_minimum_size = Vector2(0.0, 190.0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.clip_contents = true
 	_apply_card(card, Color(0.54, 0.90, 1.0, 0.96))
+
+	var basket_texture := _get_harbor_texture(KEEPNET_BACKGROUND_PATH)
+	if basket_texture != null:
+		var basket := TextureRect.new()
+		basket.set_anchors_preset(Control.PRESET_FULL_RECT)
+		basket.offset_left = 6.0
+		basket.offset_top = 64.0
+		basket.offset_right = -6.0
+		basket.offset_bottom = -2.0
+		basket.texture = basket_texture
+		basket.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		basket.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		basket.modulate = Color(1.0, 1.0, 1.0, 0.42)
+		card.add_child(basket)
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 12.0
-	box.offset_top = 10.0
+	box.offset_top = 8.0
 	box.offset_right = -12.0
-	box.offset_bottom = -10.0
-	box.add_theme_constant_override("separation", 8)
+	box.offset_bottom = -8.0
+	box.add_theme_constant_override("separation", 4)
 	card.add_child(box)
 
 	var stats := HBoxContainer.new()
-	stats.custom_minimum_size = Vector2(0.0, 70.0)
+	stats.custom_minimum_size = Vector2(0.0, 62.0)
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.add_theme_constant_override("separation", 6)
 	box.add_child(stats)
@@ -2074,13 +2513,24 @@ func _create_keepnet_sidebar_card() -> Panel:
 	separator.color = Color(0.78, 0.94, 0.96, 0.48)
 	box.add_child(separator)
 
-	var details := _make_label("Мелких        %d\nСредних       %d\nКрупных       %d" % [
-		int(summary.get("small", 0)),
-		int(summary.get("medium", 0)),
-		int(summary.get("large", 0))
-	], 12, Color(0.86, 0.96, 0.92, 0.96))
-	details.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 0)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(details)
+	details.add_child(_create_keepnet_detail_row("Мелких", int(summary.get("small", 0))))
+	details.add_child(_create_keepnet_detail_row("Средних", int(summary.get("medium", 0))))
+	details.add_child(_create_keepnet_detail_row("Крупных", int(summary.get("large", 0))))
+
+	var separator_extra := ColorRect.new()
+	separator_extra.custom_minimum_size = Vector2(0.0, 1.0)
+	separator_extra.color = Color(0.78, 0.94, 0.96, 0.42)
+	details.add_child(separator_extra)
+
+	details.add_child(_create_keepnet_detail_row("Обычных", int(summary.get("common", 0))))
+	details.add_child(_create_keepnet_detail_row("Ценных", int(summary.get("valuable", 0))))
+	details.add_child(_create_keepnet_detail_row("Редких", int(summary.get("rare", 0))))
+	details.add_child(_create_keepnet_detail_row("Уникальных", int(summary.get("unique", 0))))
+	details.add_child(_create_keepnet_detail_row("Волшебных", int(summary.get("magic", 0))))
 	return card
 
 
@@ -2100,16 +2550,35 @@ func _create_keepnet_stat(icon_path: String, title: String, value: String) -> VB
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		box.add_child(icon)
 
-	var title_label := _make_label(title, 11, Color(0.78, 0.90, 0.88, 0.96))
+	var title_label := _make_label(title, 10, Color(0.78, 0.90, 0.88, 0.96))
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title_label)
 
-	var value_label := _make_label(value, 17, Color(0.96, 1.0, 0.94, 1.0))
+	var value_label := _make_label(value, 15, Color(0.96, 1.0, 0.94, 1.0))
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value_label.clip_text = true
 	value_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(value_label)
 	return box
+
+
+func _create_keepnet_detail_row(title: String, value: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size = Vector2(0.0, 11.0)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 4)
+
+	var title_label := _make_label(title, 9, Color(0.90, 0.96, 0.92, 0.96))
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.clip_text = true
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(title_label)
+
+	var value_label := _make_label(str(value), 9, Color(0.96, 1.0, 0.94, 1.0))
+	value_label.custom_minimum_size = Vector2(24.0, 0.0)
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value_label)
+	return row
 
 
 func _create_advice_sidebar_card() -> Panel:
@@ -2169,6 +2638,11 @@ func _get_keepnet_sidebar_summary() -> Dictionary:
 	var small := 0
 	var medium := 0
 	var large := 0
+	var common := 0
+	var valuable := 0
+	var rare := 0
+	var unique := 0
+	var magic := 0
 	for item in _inventory_items():
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
@@ -2182,6 +2656,18 @@ func _get_keepnet_sidebar_summary() -> Dictionary:
 			medium += 1
 		else:
 			large += 1
+		var rarity_type := str(fish.get("rarityType", "common"))
+		match rarity_type:
+			"rare":
+				rare += 1
+			"unique":
+				unique += 1
+			"legendary_species":
+				magic += 1
+			_:
+				common += 1
+		if str(fish.get("fish_status", "undersized")) == "trophy":
+			valuable += 1
 		var buyer_id := _get_best_buyer(fish)
 		var offer := _get_offer(fish, buyer_id)
 		if bool(offer.get("accepted", false)):
@@ -2192,7 +2678,12 @@ func _get_keepnet_sidebar_summary() -> Dictionary:
 		"price": price,
 		"small": small,
 		"medium": medium,
-		"large": large
+		"large": large,
+		"common": common,
+		"valuable": valuable,
+		"rare": rare,
+		"unique": unique,
+		"magic": magic
 	}
 
 
@@ -3388,6 +3879,21 @@ func _make_style(bg: Color, border: Color, radius: int, shadow_size: int, shadow
 	return style
 
 
+func _make_tight_style(bg: Color, border: Color, radius: int, border_width: int = 1, shadow_size: int = 0, shadow: Color = Color.TRANSPARENT) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.shadow_size = shadow_size
+	style.shadow_color = shadow
+	style.content_margin_left = 0.0
+	style.content_margin_top = 0.0
+	style.content_margin_right = 0.0
+	style.content_margin_bottom = 0.0
+	return style
+
+
 func _clear_children(node: Node) -> void:
 	if node == null:
 		return
@@ -3445,3 +3951,19 @@ func _format_player_money() -> String:
 	if player_data != null:
 		return UIFormatters.format_money(float(player_data.get("money")))
 	return UIFormatters.format_money(0.0)
+
+
+func _format_header_money(value: float) -> String:
+	if UIFormatters.has_method("format_money_amount"):
+		return str(UIFormatters.call("format_money_amount", value))
+	return UIFormatters.format_money(value).replace(" мон.", "")
+
+
+func _get_total_reputation_value() -> int:
+	var reputation_system: Node = get_node_or_null("/root/ReputationSystem")
+	if reputation_system != null and reputation_system.has_method("get_total_reputation"):
+		return int(reputation_system.call("get_total_reputation"))
+	var total := 0
+	for supplier_id_value in _get_primary_supplier_ids():
+		total += int(_get_reputation_info(str(supplier_id_value)).get("reputation", 0))
+	return total

@@ -44,7 +44,7 @@ const RADIAL_STATE_CLOSING := "closing"
 const RADIAL_STATE_DISABLED := "disabled"
 const RADIAL_ANIMATION_SECONDS := 0.22
 const TOGGLE_LONG_PRESS_MSEC := 520
-const ROW_LEFT_BIAS := -92.0
+const ROW_LEFT_BIAS := 24.0
 
 var main
 var is_tackle_radial_open := false

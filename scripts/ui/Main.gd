@@ -73,6 +73,7 @@ const SPOT_BACKGROUND_LAYER_Z := -110
 const SPOT_WATER_LAYER_Z := -13
 const SPOT_FOREGROUND_LAYER_Z := -10
 const MODAL_TAP_GUARD_MSEC := 320
+const TOP_HUD_TAP_COOLDOWN_MSEC := 220
 const LEVEL_UP_MODAL_NAME := "level_up_reward"
 const LEVEL_PROGRESS_MODAL_NAME := "level_progress"
 const LEVEL_PROGRESS_LOOKAHEAD := 20
@@ -537,6 +538,10 @@ var _depth_radial_pointer_active := false
 var _current_tackle_press_started_msec := 0
 var _current_tackle_long_press_triggered := false
 var _modal_tap_guard_until_msec := 0
+var _top_hud_press_started: Dictionary = {}
+var _pending_top_hud_modal_name := ""
+var _last_top_hud_modal_name := ""
+var _last_top_hud_modal_request_msec := -999999
 var _use_cast_png_button := false
 var _use_pull_png_button := false
 var _float_base_center := Vector2.ZERO
@@ -664,6 +669,8 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if _handle_player_xp_hud_global_press(event):
+		return
+	if _handle_top_weather_panel_global_press(event):
 		return
 
 	if _cast_charge_active and _is_cast_charge_release_event(event):
@@ -2197,7 +2204,7 @@ func _layout_top_money_panel(ui_scale: float) -> void:
 	if top_money_panel == null or top_hud_money_group == null:
 		return
 	var panel_height := clampf(48.0 * ui_scale, 44.0, 52.0)
-	var panel_size := Vector2(panel_height * 2.0, panel_height)
+	var panel_size := Vector2(panel_height * 2.60, panel_height)
 	top_money_panel.visible = true
 	top_money_panel.custom_minimum_size = panel_size
 	top_money_panel.size = panel_size
@@ -2225,7 +2232,7 @@ func _layout_top_money_panel(ui_scale: float) -> void:
 		money_hud_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		money_hud_icon.visible = true
 	if money_label != null:
-		money_label.custom_minimum_size = Vector2(clampf(44.0 * ui_scale, 36.0, 54.0), panel_size.y)
+		money_label.custom_minimum_size = Vector2(clampf(68.0 * ui_scale, 62.0, 92.0), panel_size.y)
 		money_label.size = money_label.custom_minimum_size
 		money_label.add_theme_font_size_override("font_size", int(clampf(15.0 * ui_scale, 13.0, 17.0)))
 
@@ -2237,63 +2244,125 @@ func _is_primary_ui_press(event: InputEvent) -> bool:
 		return (event as InputEventScreenTouch).pressed
 	return false
 
-func _get_primary_ui_press_position(event: InputEvent) -> Vector2:
+func _is_primary_ui_release(event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
 		var mouse_event := event as InputEventMouseButton
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed:
+		return mouse_event.button_index == MOUSE_BUTTON_LEFT and not mouse_event.pressed
+	if event is InputEventScreenTouch:
+		return not (event as InputEventScreenTouch).pressed
+	return false
+
+func _get_primary_ui_event_position(event: InputEvent) -> Vector2:
+	if event is InputEventMouseButton:
+		var mouse_event := event as InputEventMouseButton
+		if mouse_event.button_index == MOUSE_BUTTON_LEFT:
 			return mouse_event.position
 	if event is InputEventScreenTouch:
-		var touch_event := event as InputEventScreenTouch
-		if touch_event.pressed:
-			return touch_event.position
+		return (event as InputEventScreenTouch).position
 	return Vector2.INF
 
 func _handle_player_xp_hud_global_press(event: InputEvent) -> bool:
-	if not _is_primary_ui_press(event):
+	return _handle_top_hud_global_tap_event(event, player_xp_hud, LEVEL_PROGRESS_MODAL_NAME)
+
+func _handle_top_weather_panel_global_press(event: InputEvent) -> bool:
+	return _handle_top_hud_global_tap_event(event, top_weather_panel_group, "weather_forecast")
+
+func _handle_top_hud_global_tap_event(event: InputEvent, control: Control, modal_name: String) -> bool:
+	var is_press_event := _is_primary_ui_press(event)
+	var is_release_event := _is_primary_ui_release(event)
+	if not is_press_event and not is_release_event:
 		return false
-	if _should_ignore_base_ui_press():
+	if control == null or not control.visible or not control.is_visible_in_tree():
+		_top_hud_press_started.erase(modal_name)
 		return false
-	if player_xp_hud == null or not player_xp_hud.visible or not player_xp_hud.is_visible_in_tree():
+	if is_press_event and _should_ignore_base_ui_press():
 		return false
 
-	var press_position := _get_primary_ui_press_position(event)
-	if not press_position.is_finite():
-		return false
-	var tap_rect := player_xp_hud.get_global_rect().grow(8.0)
-	if not tap_rect.has_point(press_position):
+	var event_position := _get_primary_ui_event_position(event)
+	if not event_position.is_finite():
 		return false
 
-	_open_level_progress_popup()
+	var tap_rect := control.get_global_rect().grow(8.0)
+	if is_press_event:
+		var started_inside := tap_rect.has_point(event_position)
+		_top_hud_press_started[modal_name] = started_inside
+		if started_inside:
+			get_viewport().set_input_as_handled()
+			return true
+		return false
+
+	var started := bool(_top_hud_press_started.get(modal_name, false))
+	_top_hud_press_started.erase(modal_name)
+	if not started:
+		return false
+
 	get_viewport().set_input_as_handled()
+	if tap_rect.has_point(event_position) and not _should_ignore_base_ui_press():
+		_request_top_hud_modal_open(modal_name)
 	return true
 
 func _on_top_profile_panel_gui_input(event: InputEvent) -> void:
-	if not _is_primary_ui_press(event):
-		return
-	_on_profile_button_pressed()
-	get_viewport().set_input_as_handled()
+	_handle_top_hud_gui_tap_event(event, "profile")
 
 func _on_top_money_panel_gui_input(event: InputEvent) -> void:
-	if not _is_primary_ui_press(event):
-		return
-	_open_premium_store()
-	get_viewport().set_input_as_handled()
+	_handle_top_hud_gui_tap_event(event, "premium_store")
 
 func _on_top_weather_panel_gui_input(event: InputEvent) -> void:
-	if not _is_primary_ui_press(event):
-		return
-	_open_weather_forecast()
-	get_viewport().set_input_as_handled()
+	_handle_top_hud_gui_tap_event(event, "weather_forecast")
 
 func _on_player_xp_hud_gui_input(event: InputEvent) -> void:
-	if not _is_primary_ui_press(event):
-		return
-	_open_level_progress_popup()
-	get_viewport().set_input_as_handled()
+	_handle_top_hud_gui_tap_event(event, LEVEL_PROGRESS_MODAL_NAME)
 
 func _on_player_xp_hud_pressed() -> void:
-	_open_level_progress_popup()
+	_request_top_hud_modal_open(LEVEL_PROGRESS_MODAL_NAME)
 	get_viewport().set_input_as_handled()
+
+func _handle_top_hud_gui_tap_event(event: InputEvent, modal_name: String) -> bool:
+	if _is_primary_ui_press(event):
+		_top_hud_press_started[modal_name] = true
+		get_viewport().set_input_as_handled()
+		return true
+	if not _is_primary_ui_release(event):
+		return false
+
+	var started := bool(_top_hud_press_started.get(modal_name, false))
+	_top_hud_press_started.erase(modal_name)
+	get_viewport().set_input_as_handled()
+	if started and not _should_ignore_base_ui_press():
+		_request_top_hud_modal_open(modal_name)
+	return true
+
+func _request_top_hud_modal_open(modal_name: String) -> void:
+	if modal_name == "":
+		return
+	if _should_ignore_base_ui_press():
+		return
+	var now := Time.get_ticks_msec()
+	if _pending_top_hud_modal_name == modal_name:
+		return
+	if _last_top_hud_modal_name == modal_name and now - _last_top_hud_modal_request_msec < TOP_HUD_TAP_COOLDOWN_MSEC:
+		return
+	_pending_top_hud_modal_name = modal_name
+	_last_top_hud_modal_name = modal_name
+	_last_top_hud_modal_request_msec = now
+	call_deferred("_open_requested_top_hud_modal", modal_name)
+
+func _open_requested_top_hud_modal(modal_name: String) -> void:
+	if _pending_top_hud_modal_name != modal_name:
+		return
+	_pending_top_hud_modal_name = ""
+	if _should_ignore_base_ui_press():
+		return
+
+	match modal_name:
+		LEVEL_PROGRESS_MODAL_NAME:
+			_open_level_progress_popup()
+		"weather_forecast":
+			_open_weather_forecast()
+		"profile":
+			_on_profile_button_pressed()
+		"premium_store":
+			_open_premium_store()
 
 func _open_weather_forecast() -> void:
 	if _should_ignore_base_ui_press():

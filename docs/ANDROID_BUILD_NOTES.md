@@ -308,7 +308,54 @@ Godot_v4.6.2-stable_win64_console.exe --display-driver windows --rendering-drive
 - Проверить инвентарь: полностью сломанная неремонтируемая снасть удаляется и не остаётся экипированной.
 - Проверить верхнюю XP-панель на телефоне: тап открывает таблицу уровня.
 
-## 14. Blocker для отправки
+## 14. 2026-07-22 beta.7 harbor UI and loading screen export
+
+Команда:
+
+```bash
+Godot_v4.6.2-stable_win64_console.exe --headless --path . --export-debug Android build/RybnoeMesto_0.1.0-beta.7.apk
+```
+
+Перед экспортом проверено:
+
+- `GameVersion.VERSION="0.1.0-beta.7"`.
+- `GameVersion.BUILD_NAME="Harbor UI & Loading Screen Update"`.
+- `GameVersion.BUILD_DATE="2026-07-22"`.
+- `BuildConfig.IS_BETA_BUILD = true`.
+- `BuildConfig.ENABLE_ALPHA_TESTER_BONUS = false`.
+- `BuildConfig.ENABLE_DEBUG_PANEL = false`.
+- `BuildConfig.ENABLE_VERBOSE_LOGS = false`.
+- `BuildConfig.SPINNING_ENABLED = true`.
+- `BuildConfig.ENABLE_SPINNING_TEST_MODE = false`.
+- `BuildConfig.ENABLE_TEST_UNLOCK_PROFILE = true`.
+- Android preset обновлён на `version/name="0.1.0-beta.7"` и `version/code=551`.
+- Android preset экспортирует `build/RybnoeMesto_0.1.0-beta.7.apk`.
+
+Результат:
+
+- APK собран: `build/RybnoeMesto_0.1.0-beta.7.apk`.
+- Размер: `394418712` bytes.
+- SHA-256: `7AC5A8806353A80301E520A1FFFEC0C3D3B0FB26E1ABFABAA11C7C0D072478AC`.
+- `aapt2 dump badging` показывает package `com.tumanlake.game`, `versionName='0.1.0-beta.7'`, `versionCode='551'`, `minSdkVersion='24'`, `targetSdkVersion='35'`.
+- После экспорта выполнен `tools/patch_android_themed_icon.ps1 -ApkPath build/RybnoeMesto_0.1.0-beta.7.apk`.
+- В APK присутствуют `res/mipmap-anydpi-v26/icon.xml` и `res/mipmap-anydpi-v26/themed_icon.xml`.
+- `apksigner verify --verbose` проходит без ошибок; подпись валидна по APK Signature Scheme v2/v3.
+
+Ограничения проверки:
+
+- Физическая установка APK и ручной tap-through на Android-устройстве в этом проходе не выполнялись.
+- Godot smoke test `--headless --path . --quit` завершился с кодом 0 без вывода ошибок.
+
+Ручная проверка перед отправкой:
+
+- Установить APK на Android-устройство поверх beta.6.
+- Проверить loading screen: фоновую картинку, нижнюю шкалу прогресса и переход intro -> game.
+- Проверить “Гавань”: вкладки “Продажа улова”, “Покупатели”, “Цены”, правую колонку “Садок” и “Мудрый совет”.
+- Проверить вкладку “Цены”: поиск, строки рыб, графики, максимум/минимум и цену.
+- Проверить верхний HUD: длинные значения монет, репутации, XP и тап по XP/погоде.
+- Проверить новый и старый save с включённым tester-профилем.
+
+## 15. Blocker для отправки
 
 Не отправлять билд, если:
 

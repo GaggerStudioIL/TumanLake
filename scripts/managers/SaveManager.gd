@@ -90,6 +90,8 @@ func load_game() -> void:
 			PlayerData.call("initialize_new_player_survival_state")
 		if PlayerData.has_method("sync_progression_unlocks"):
 			PlayerData.call("sync_progression_unlocks")
+		if BuildConfig.ENABLE_TEST_UNLOCK_PROFILE:
+			_apply_test_unlock_profile()
 		save_game()
 		return
 
@@ -173,6 +175,9 @@ func load_game() -> void:
 	InventoryManager.inventory = save_data.get("inventory", [])
 	InventoryManager.max_items = maxi(int(save_data.get("max_items", 30)), 30)
 	_load_economy_save_data(save_data.get("economy", {}))
+	var applied_test_unlock_profile := false
+	if BuildConfig.ENABLE_TEST_UNLOCK_PROFILE:
+		applied_test_unlock_profile = _apply_test_unlock_profile()
 	_load_audio_save_data(save_data.get("audio", {}))
 	_load_radio_save_data(save_data.get("radio", {}))
 	_load_gameplay_save_data(save_data.get("gameplay", {}))
@@ -200,7 +205,7 @@ func load_game() -> void:
 
 	if BuildConfig.ENABLE_VERBOSE_LOGS:
 		print("Game loaded")
-	if should_save_after_time_load or migrated_freshness or migrated_save or removed_zero_value_fish or missing_recent_tackle_items or missing_ranked_skill_state or missing_level_rewards or missing_condition_state or repaired_condition_state or repaired_location or repaired_progression or missing_survival_state or migrated_survival_state or missing_avatar_state:
+	if should_save_after_time_load or migrated_freshness or migrated_save or removed_zero_value_fish or missing_recent_tackle_items or missing_ranked_skill_state or missing_level_rewards or missing_condition_state or repaired_condition_state or repaired_location or repaired_progression or missing_survival_state or migrated_survival_state or missing_avatar_state or applied_test_unlock_profile:
 		save_game()
 
 func delete_save() -> void:
@@ -211,6 +216,45 @@ func delete_save() -> void:
 	var time_manager := _get_time_manager()
 	if time_manager != null and time_manager.has_method("initialize_new_game_time"):
 		time_manager.call("initialize_new_game_time", false)
+
+func _apply_test_unlock_profile() -> bool:
+	var changed := false
+	if PlayerData.has_method("apply_test_unlock_profile"):
+		changed = bool(PlayerData.call(
+			"apply_test_unlock_profile",
+			BuildConfig.TEST_UNLOCK_PROFILE_MONEY,
+			BuildConfig.TEST_UNLOCK_PROFILE_LEVEL
+		)) or changed
+
+	var reputation_system: Node = get_node_or_null("/root/ReputationSystem")
+	var supplier_manager: Node = get_node_or_null("/root/SupplierManager")
+	if reputation_system == null or supplier_manager == null:
+		return changed
+	if not reputation_system.has_method("load_save_data"):
+		return changed
+	if not supplier_manager.has_method("get_supplier_ids"):
+		return changed
+
+	var supplier_ids_value = supplier_manager.call("get_supplier_ids")
+	if not (supplier_ids_value is Array):
+		return changed
+
+	var supplier_reputation: Dictionary = {}
+	for raw_supplier_id in supplier_ids_value:
+		var supplier_id := str(raw_supplier_id)
+		if supplier_id == "":
+			continue
+		var current_reputation := 0
+		if reputation_system.has_method("get_reputation"):
+			current_reputation = int(reputation_system.call("get_reputation", supplier_id))
+		var target_reputation := maxi(current_reputation, BuildConfig.TEST_UNLOCK_SUPPLIER_REPUTATION)
+		supplier_reputation[supplier_id] = target_reputation
+		if target_reputation != current_reputation:
+			changed = true
+
+	if changed:
+		reputation_system.call("load_save_data", {"supplier_reputation": supplier_reputation})
+	return changed
 
 func _get_time_manager() -> Node:
 	return get_node_or_null("/root/TimeManager")
