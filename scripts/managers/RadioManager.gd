@@ -9,6 +9,7 @@ const WeatherUIHelperScript := preload("res://scripts/ui/helpers/WeatherUIHelper
 
 const STATION_TUMAN_FM := "tuman_fm"
 const AUDIO_EXTENSIONS := ["ogg", "mp3", "wav"]
+const MAX_CACHED_AUDIO_STREAMS := 8
 const SILENCE_DB := -80.0
 const DUCK_MULTIPLIER := 0.34
 const DUCK_FADE_SECONDS := 0.65
@@ -1534,7 +1535,10 @@ func _get_manifest_audio_files(directory_path: String) -> Array:
 
 func _get_audio_stream(path: String) -> AudioStream:
 	if _audio_stream_cache.has(path):
-		return _audio_stream_cache[path] as AudioStream
+		var cached: AudioStream = _audio_stream_cache[path]
+		_audio_stream_cache.erase(path)
+		_audio_stream_cache[path] = cached
+		return cached
 
 	var stream: AudioStream = null
 	var resource: Resource = null
@@ -1554,6 +1558,9 @@ func _get_audio_stream(path: String) -> AudioStream:
 
 	if stream != null:
 		_audio_stream_cache[path] = stream
+		# Active players retain their stream independently of this reuse cache.
+		while _audio_stream_cache.size() > MAX_CACHED_AUDIO_STREAMS:
+			_audio_stream_cache.erase(_audio_stream_cache.keys()[0])
 	return stream
 
 

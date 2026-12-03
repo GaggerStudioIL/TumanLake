@@ -5694,6 +5694,9 @@ func get_tackle_catalog_items(type_filter: String = "all") -> Array:
 
 	for catalog in [TACKLE_CATALOG, ADDITIONAL_BAIT_CATALOG, ReelDatabaseScript.get_reel_catalog(), SpinningRodDatabaseScript.get_rod_catalog(), SpinningLureDatabaseScript.get_lure_catalog()]:
 		for item_id in catalog.keys():
+			var raw: Dictionary = catalog[item_id]
+			if type_filter != "all" and str(raw.get("type", raw.get("category", "misc"))) != type_filter:
+				continue
 			var item: Dictionary = _normalize_catalog_item(catalog[item_id])
 			var item_type := str(item.get("type", item.get("category", "misc")))
 
@@ -5713,7 +5716,7 @@ func get_tackle_catalog_items(type_filter: String = "all") -> Array:
 
 	return items
 
-func get_tackle_shop_items() -> Array:
+func get_tackle_shop_items(type_filter: String = "all") -> Array:
 	var items: Array = []
 	var starter_ids := {
 		"simple_pole_rod_4m": true,
@@ -5727,7 +5730,7 @@ func get_tackle_shop_items() -> Array:
 		"small_hook_12": true
 	}
 
-	for item in get_tackle_catalog_items("all"):
+	for item in get_tackle_catalog_items(type_filter):
 		if _is_beta_hidden_tackle_item(item):
 			continue
 
@@ -7230,8 +7233,11 @@ func repair_owned_item(item_id: String) -> Dictionary:
 	if money < float(cost):
 		return {"success": false, "message": "Недостаточно монет для ремонта."}
 
+	var before := SaveManager.capture_economy_transaction()
 	money -= float(cost)
 	_set_owned_item_durability(item_id, 1.0)
+	if not SaveManager.commit_economy_transaction(before):
+		return {"success": false, "message": "Не удалось сохранить ремонт. Повторите попытку. " + SaveManager.last_save_error}
 	return {
 		"success": true,
 		"cost": cost,

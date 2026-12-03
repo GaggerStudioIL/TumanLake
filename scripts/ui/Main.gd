@@ -9254,9 +9254,8 @@ func _on_sell_all_button_pressed() -> void:
 		if contract_reward > 0:
 			result_label.text += " Контракты: +%s" % UIFormatters.format_money(float(contract_reward))
 	else:
-		result_label.text = "Садок пуст. Продавать пока нечего."
+		result_label.text = str(sale_summary.get("error", "Садок пуст. Продавать пока нечего."))
 
-	SaveManager.save_game()
 	_update_ui()
 
 	if earned > 0:
@@ -9265,7 +9264,7 @@ func _on_sell_all_button_pressed() -> void:
 			notice += " Контракты: +%s" % UIFormatters.format_money(float(contract_reward))
 		_show_basket_notice(notice, true)
 	else:
-		_show_basket_notice("Садок пуст.", false)
+		_show_basket_notice(str(sale_summary.get("error", "Садок пуст.")), false)
 
 func _on_keepnet_sell_fish_pressed(fish_index: int) -> void:
 	if _is_catch_reward_open():
@@ -9280,6 +9279,11 @@ func _on_keepnet_sell_fish_pressed(fish_index: int) -> void:
 	var sales_service := get_node_or_null("/root/SalesService")
 	var price := int(sales_service.call("sell_fish_at", fish_index)) if sales_service != null and sales_service.has_method("sell_fish_at") else InventoryManager.sell_fish_at(fish_index)
 	var sale_summary: Dictionary = sales_service.call("get_last_sale_summary") if sales_service != null and sales_service.has_method("get_last_sale_summary") else InventoryManager.get_last_sale_summary()
+	if price <= 0:
+		result_label.text = str(sale_summary.get("error", "Продажа не удалась."))
+		_show_basket_notice(result_label.text, false)
+		_update_ui()
+		return
 	var supplier_name := str(sale_summary.get("supplier_name", "Местный рынок"))
 	var contract_reward := int(sale_summary.get("contract_reward_total", 0))
 	var sale_total := int(sale_summary.get("sale_total", max(price - contract_reward, 0)))
@@ -9290,7 +9294,6 @@ func _on_keepnet_sell_fish_pressed(fish_index: int) -> void:
 	if contract_reward > 0:
 		result_label.text += " Контракт: +%s" % UIFormatters.format_money(float(contract_reward))
 	_show_basket_notice("Продано: +%s | %s" % [UIFormatters.format_money(float(sale_total)), supplier_name], true)
-	SaveManager.save_game()
 	_update_ui()
 
 func _on_nav_fish_button_pressed() -> void:
@@ -9743,6 +9746,7 @@ func _on_shop_buy_pressed(item_id: String) -> void:
 		_play_shop_card_feedback(item_id, false)
 		return
 
+	var before := SaveManager.capture_economy_transaction()
 	PlayerData.money -= price
 	var purchased_category := str(shop_item.get("category", ""))
 	var selected_tackle_item_id := item_id
@@ -9760,11 +9764,16 @@ func _on_shop_buy_pressed(item_id: String) -> void:
 	else:
 		PlayerData.add_owned_item(_get_shop_inventory_item(shop_item), quantity)
 
+	if not SaveManager.commit_economy_transaction(before):
+		var message := "Не удалось сохранить покупку. Повторите попытку. " + SaveManager.last_save_error
+		_show_shop_notice(message, false)
+		_show_toast(message, false)
+		_update_ui()
+		return
 	if ["rod", "line", "leader", "float", "hook", "bait", "lure"].has(purchased_category):
 		_tackle_category = purchased_category
 		_selected_tackle_item_id = selected_tackle_item_id
 
-	SaveManager.save_game()
 	_update_ui()
 	_update_shop_ui()
 	var buy_message := "Куплено: %s" % str(shop_item.get("name", "-"))
@@ -9877,8 +9886,6 @@ func _apply_repair_result(result: Dictionary) -> void:
 	var message := str(result.get("message", "Ремонт недоступен."))
 	result_label.text = message
 	_show_toast(message, success)
-	if success:
-		SaveManager.save_game()
 	_update_ui()
 
 func _request_discard_owned_item(item_id: String, source: String) -> void:

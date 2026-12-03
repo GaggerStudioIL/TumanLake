@@ -140,6 +140,26 @@ func _save_failed(message: String) -> bool:
 	push_error(message)
 	return false
 
+func capture_economy_transaction() -> Dictionary:
+	return {
+		"money": PlayerData.money,
+		"owned_items": PlayerData.owned_items.duplicate(true),
+		"current_tackle": PlayerData.current_tackle.duplicate(true),
+		"inventory": InventoryManager.inventory.duplicate(true),
+		"economy": _get_economy_save_data().duplicate(true)
+	}
+
+func commit_economy_transaction(before: Dictionary) -> bool:
+	if save_game():
+		return true
+	# Restore exact in-memory values, without load-time grants or repairs.
+	PlayerData.money = float(before.money)
+	PlayerData.owned_items = before.owned_items
+	PlayerData.current_tackle = before.current_tackle
+	InventoryManager.inventory = before.inventory
+	_load_economy_save_data(before.economy)
+	return false
+
 func stage_catch_reward(catch_data: Dictionary) -> bool:
 	if not pending_catch_reward.is_empty():
 		if str(pending_catch_reward.get("catch_instance_id", "")) != str(catch_data.get("catch_instance_id", "")):

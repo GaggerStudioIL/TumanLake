@@ -68,6 +68,8 @@ func _run() -> void:
 	await _test_catch_and_commerce()
 	var followup_cases = load("res://tests/catch_save_and_kit_cases.gd").new()
 	await followup_cases.run(self)
+	var stability_cases = load("res://tests/stability_gameplay_cases.gd").new()
+	await stability_cases.run(self)
 	var output := "Release regression: %d checks, %d failures\n" % [checks, failures.size()]
 	output += "\n".join(report) + "\n" + "\n".join(failures)
 	var file := FileAccess.open(test_directory.path_join("report.txt"), FileAccess.WRITE)

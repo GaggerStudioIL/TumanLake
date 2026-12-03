@@ -7,6 +7,7 @@ const UIThumbnails := preload("res://scripts/ui/helpers/UIThumbnails.gd")
 var main
 var theme
 var _texture_cache: Dictionary = {}
+var _last_card_state: Array = []
 var _details_backdrop: ColorRect
 var _details_panel: Panel
 var _details_title_label: Label
@@ -390,7 +391,7 @@ func _get_shop_items_for_category(category: String) -> Array:
 
 func _get_tackle_shop_items_for_type(category: String) -> Array:
 	var items: Array = []
-	for item in PlayerData.get_tackle_shop_items():
+	for item in PlayerData.get_tackle_shop_items(category):
 		var item_category := str(item.get("type", item.get("category", "")))
 		if item_category == category:
 			items.append(item.duplicate(true))
@@ -631,6 +632,8 @@ func _get_bait_shop_items() -> Array:
 	return items
 
 func _get_shop_item(item_id: String) -> Dictionary:
+	if item_id.is_empty():
+		return {}
 	for category in SHOP_CATEGORIES:
 		for item in _get_shop_items_for_category(category):
 			if str(item.get("id", "")) == item_id:
@@ -1423,6 +1426,12 @@ func _rebuild_shop_cards() -> void:
 	var items: Array = all_items
 	var viewport_size: Vector2 = main.shop_items_scroll.size if main.shop_items_scroll != null else main.shop_items_container.size
 	var content_width: float = max(viewport_size.x - 12.0, 1.0)
+	# Reopening an unchanged category must not rebuild hundreds of controls.
+	var card_state := [main._shop_category, _rod_filter, _reel_filter, _lure_filter,
+		viewport_size, all_items, PlayerData.money, PlayerData.level, PlayerData.owned_items]
+	if card_state == _last_card_state and main.shop_items_container.get_child_count() > 0:
+		return
+	_last_card_state = card_state.duplicate(true)
 	_clear_shop_item_cards(content_width)
 
 	var is_lure_category: bool = str(main._shop_category) == SHOP_CATEGORY_LURE

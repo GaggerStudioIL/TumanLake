@@ -1080,9 +1080,6 @@ func _after_sale(message: String, success: bool) -> void:
 		if main.has_method("_update_ui"):
 			main._update_ui()
 	_show_notice(message, success)
-	var save_manager: Node = get_node_or_null("/root/SaveManager")
-	if save_manager != null and save_manager.has_method("save_game"):
-		save_manager.call("save_game")
 	refresh()
 
 
@@ -1140,10 +1137,6 @@ func _after_batch_sale_result(result: Dictionary) -> void:
 			main._update_ui()
 	_show_notice(message, sold_count > 0)
 
-	if sold_count > 0:
-		var save_manager: Node = get_node_or_null("/root/SaveManager")
-		if save_manager != null and save_manager.has_method("save_game"):
-			save_manager.call("save_game")
 	refresh()
 
 
@@ -1190,10 +1183,6 @@ func _after_sell_all_matching_result(result: Dictionary) -> void:
 			main._update_ui()
 	_show_notice(message, sold_count > 0)
 
-	if sold_count > 0:
-		var save_manager: Node = get_node_or_null("/root/SaveManager")
-		if save_manager != null and save_manager.has_method("save_game"):
-			save_manager.call("save_game")
 	refresh()
 
 
@@ -1248,10 +1237,6 @@ func _after_single_sale_result(result: Dictionary) -> void:
 			main._update_ui()
 	_show_notice(message, success)
 
-	if success:
-		var save_manager: Node = get_node_or_null("/root/SaveManager")
-		if save_manager != null and save_manager.has_method("save_game"):
-			save_manager.call("save_game")
 	refresh()
 
 

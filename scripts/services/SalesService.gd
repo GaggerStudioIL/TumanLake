@@ -1,6 +1,38 @@
 extends Node
 
 var last_sale_summary: Dictionary = {}
+var _sale_in_progress := false
+
+
+func _persist_sale(action: Callable, buyer_id := "", batch := false):
+	if _sale_in_progress:
+		return action.call()
+	if not SaveManager.pending_catch_reward.is_empty():
+		var message := "Сначала подтвердите предыдущий улов."
+		_set_error_summary(buyer_id, message)
+		return _failed_batch({}, message) if batch else 0
+	var before := SaveManager.capture_economy_transaction()
+	_sale_in_progress = true
+	var result = action.call()
+	_sale_in_progress = false
+	var succeeded := bool(result.get("success", false)) if result is Dictionary else int(result) > 0
+	if not succeeded or SaveManager.commit_economy_transaction(before):
+		return result
+	var message := "Не удалось сохранить продажу. Повторите попытку. " + SaveManager.last_save_error
+	_set_error_summary(buyer_id, message)
+	return _failed_batch(result, message) if batch else 0
+
+
+func _failed_batch(result: Dictionary, message: String) -> Dictionary:
+	var failed: Array = result.get("failed_fish", []).duplicate(true)
+	for value in result.get("sold_fish", []):
+		var entry: Dictionary = value.duplicate(true)
+		entry.merge({"success": false, "message": message, "total": 0, "price": 0, "contract_reward": 0}, true)
+		failed.append(entry)
+	return {"success": false, "sold_count": 0, "failed_count": failed.size(),
+		"total": 0, "total_price": 0, "sale_total": 0, "contract_reward_total": 0,
+		"completed_contracts": [], "supplier_totals": {}, "sold_fish": [],
+		"failed_fish": failed, "message": message, "error": message, "errors": [message]}
 
 
 func get_available_buyers_for_fish(fish_instance: Dictionary) -> Array:
@@ -92,6 +124,10 @@ func sell_fish(fish_instance_id, buyer_id: String = "") -> int:
 
 
 func sell_fish_at(index: int, buyer_id: String = "") -> int:
+	return int(_persist_sale(_sell_fish_at_uncommitted.bind(index, buyer_id), buyer_id))
+
+
+func _sell_fish_at_uncommitted(index: int, buyer_id: String) -> int:
 	var inventory := _inventory()
 	if index < 0 or index >= inventory.size():
 		_set_error_summary(buyer_id, "Рыба уже продана.")
@@ -162,6 +198,10 @@ func sell_fish_to_buyer_result(fish_instance: Dictionary, buyer_id: String) -> D
 
 
 func sell_fish_batch_to_buyer_result(fish_list: Array, buyer_id: String = "") -> Dictionary:
+	return _persist_sale(_sell_batch_uncommitted.bind(fish_list, buyer_id), buyer_id, true)
+
+
+func _sell_batch_uncommitted(fish_list: Array, buyer_id: String) -> Dictionary:
 	var sold_fish: Array = []
 	var failed_fish: Array = []
 	var errors: Array = []
@@ -307,6 +347,10 @@ func prepare_sale_catch_data(catch_data: Dictionary) -> Dictionary:
 
 
 func _sell_requests(requests: Array) -> int:
+	return int(_persist_sale(_sell_requests_uncommitted.bind(requests)))
+
+
+func _sell_requests_uncommitted(requests: Array) -> int:
 	var inventory := _inventory()
 	var total_sale_money := 0
 	var total_contract_reward := 0
@@ -487,7 +531,7 @@ func _find_inventory_index(value) -> int:
 		if typeof(inventory[i]) != TYPE_DICTIONARY:
 			continue
 		var item: Dictionary = inventory[i]
-		if str(item.get("instance_id", item.get("uid", item.get("catch_id", "")))) == id_value:
+		if str(item.get("catch_instance_id", item.get("instance_id", item.get("uid", item.get("catch_id", ""))))) == id_value:
 			return i
 	return -1
 
@@ -496,6 +540,9 @@ func _fish_matches(left_value, right: Dictionary) -> bool:
 	if typeof(left_value) != TYPE_DICTIONARY:
 		return false
 	var left: Dictionary = left_value
+	var instance_id := str(right.get("catch_instance_id", ""))
+	if instance_id != "" and str(left.get("catch_instance_id", "")) != instance_id:
+		return false
 	if str(left.get("id", "")) != str(right.get("id", right.get("fish_id", ""))):
 		return false
 	if abs(float(left.get("weight", 0.0)) - float(right.get("weight", 0.0))) > 0.001:
