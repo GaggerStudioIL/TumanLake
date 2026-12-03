@@ -250,6 +250,9 @@ func _get_condition_fishing_modifiers() -> Dictionary:
 	}
 
 func start_fishing(spot_id: String, cast_context: Dictionary = {}) -> void:
+	if not SaveManager.pending_catch_reward.is_empty():
+		SaveManager.report_catch_save_error("Сначала сохраните и подтвердите предыдущий улов.")
+		return
 	if is_fishing:
 		return
 
@@ -3784,6 +3787,11 @@ func _apply_reeling_wear(outcome: String) -> Dictionary:
 func _finish_reeling_success() -> void:
 	if not is_reeling:
 		return
+	if not SaveManager.pending_catch_reward.is_empty():
+		cancel_current_fishing()
+		fishing_state = FishingState.CAUGHT
+		SaveManager.report_catch_save_error("Сначала сохраните и подтвердите предыдущий улов.")
+		return
 
 	_fishing_cycle_id += 1
 	var catch_data: Dictionary = FishFreshnessManager.stamp_catch(PlayerData.prepare_record_info(_current_catch.duplicate(true)))
@@ -3803,7 +3811,8 @@ func _finish_reeling_success() -> void:
 		var signal_data: Dictionary = catch_data.duplicate(true)
 		signal_data["tackle_wear"] = wear_result
 		signal_data["xp_result"] = _award_catch_xp(catch_data)
-		SaveManager.stage_catch_reward(signal_data)
+		if not SaveManager.stage_catch_reward(signal_data):
+			signal_data["save_failed"] = true
 		fish_caught.emit(signal_data)
 	else:
 		_emit_fishing_failure(

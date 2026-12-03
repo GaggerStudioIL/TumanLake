@@ -1,5 +1,7 @@
 extends Node
 
+signal catch_save_failed(message: String)
+
 const SAVE_PATH := "user://save_game.json"
 const SAVE_VERSION := 2
 
@@ -10,6 +12,10 @@ var last_load_error := ""
 var last_save_error := ""
 var recovered_from_backup := false
 var pending_catch_reward: Dictionary = {}
+var pending_catch_saved := false
+var last_catch_error := ""
+# Fault injection is honored only for editor-only, isolated regression profiles.
+var _test_save_failure_stage := ""
 var starter_tackle_granted := false
 var _primary_valid := false
 var _needs_save := false
@@ -29,6 +35,7 @@ func _ready() -> void:
 
 func save_game() -> bool:
 	if not initialized or saving_blocked:
+		last_save_error = last_load_error if saving_blocked else "Сохранение ещё не готово."
 		return false
 
 	var time_save_data := _get_time_save_data()
@@ -51,6 +58,7 @@ func save_game() -> bool:
 		"skill_availability_migration_done": PlayerData.skill_availability_migration_done,
 		"starter_tackle_granted": starter_tackle_granted,
 		"starter_spinning_kit_granted": PlayerData.starter_spinning_kit_granted,
+		"starter_spinning_kit_migration_version": PlayerData.starter_spinning_kit_migration_version,
 		"pending_catch_reward": pending_catch_reward.duplicate(true),
 		"skill_tree_points": PlayerData.get_skill_tree_points_save_data() if PlayerData.has_method("get_skill_tree_points_save_data") else {},
 		"player_name": PlayerData.player_name,
@@ -95,9 +103,9 @@ func save_game() -> bool:
 
 	var temporary_path := save_path + ".tmp"
 	var directory_error := DirAccess.make_dir_recursive_absolute(save_path.get_base_dir())
-	if directory_error != OK:
+	if directory_error != OK or _test_write_fails("directory"):
 		return _save_failed("Не удалось создать папку сохранения.")
-	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
+	var file: FileAccess = null if _test_write_fails("temporary_open") else FileAccess.open(temporary_path, FileAccess.WRITE)
 	if file == null:
 		return _save_failed("Не удалось открыть временное сохранение.")
 
@@ -105,22 +113,27 @@ func save_game() -> bool:
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
-	if write_error != OK or not bool(_read_valid_save(temporary_path).get("ok", false)):
+	if write_error != OK or _test_write_fails("temporary_write") or _test_write_fails("temporary_validate") or not bool(_read_valid_save(temporary_path).get("ok", false)):
 		return _save_failed("Не удалось проверить новое сохранение; прежний прогресс сохранён.")
 	# Never rotate a corrupt primary over a known-good backup after recovery.
 	if _primary_valid and FileAccess.file_exists(save_path):
 		var backup_temporary_path := save_path + ".bak.tmp"
-		if DirAccess.copy_absolute(save_path, backup_temporary_path) != OK:
+		if _test_write_fails("backup_copy") or DirAccess.copy_absolute(save_path, backup_temporary_path) != OK:
 			return _save_failed("Не удалось сохранить резервную копию.")
-		if not bool(_read_valid_save(backup_temporary_path).get("ok", false)):
+		if _test_write_fails("backup_validate") or not bool(_read_valid_save(backup_temporary_path).get("ok", false)):
 			return _save_failed("Резервная копия не прошла проверку.")
-		if DirAccess.rename_absolute(backup_temporary_path, save_path + ".bak") != OK:
+		if _test_write_fails("backup_replace") or DirAccess.rename_absolute(backup_temporary_path, save_path + ".bak") != OK:
 			return _save_failed("Не удалось обновить резервную копию.")
-	if DirAccess.rename_absolute(temporary_path, save_path) != OK:
+	if _test_write_fails("primary_replace") or DirAccess.rename_absolute(temporary_path, save_path) != OK:
 		return _save_failed("Не удалось заменить сохранение; рабочая копия сохранена.")
 	_primary_valid = true
 	last_save_error = ""
+	pending_catch_saved = not pending_catch_reward.is_empty()
+	last_catch_error = ""
 	return true
+
+func _test_write_fails(stage: String) -> bool:
+	return OS.has_feature("editor") and save_path.begins_with("res://build/regression-saves/") and _test_save_failure_stage == stage
 
 func _save_failed(message: String) -> bool:
 	last_save_error = message
@@ -128,21 +141,51 @@ func _save_failed(message: String) -> bool:
 	return false
 
 func stage_catch_reward(catch_data: Dictionary) -> bool:
+	if not pending_catch_reward.is_empty():
+		if str(pending_catch_reward.get("catch_instance_id", "")) != str(catch_data.get("catch_instance_id", "")):
+			return report_catch_save_error("Сначала сохраните и подтвердите предыдущий улов.")
+		return retry_pending_catch_save()
 	pending_catch_reward = catch_data.duplicate(true)
-	return save_game()
+	pending_catch_saved = false
+	return retry_pending_catch_save()
+
+func report_catch_save_error(message: String) -> bool:
+	last_catch_error = message
+	catch_save_failed.emit(message)
+	return false
+
+func retry_pending_catch_save() -> bool:
+	if pending_catch_reward.is_empty():
+		return report_catch_save_error("Улов уже подтверждён.")
+	if save_game():
+		return true
+	return report_catch_save_error("Не удалось сохранить улов. Нажмите «Оставить» или «Отпустить», чтобы повторить запись. " + last_save_error)
 
 func resolve_catch_reward(choice: String) -> bool:
 	if pending_catch_reward.is_empty() or not choice in ["keep", "release"]:
 		return false
-	var catch_data := pending_catch_reward.duplicate(true)
+	if not pending_catch_saved and not retry_pending_catch_save():
+		return false
+	var pending_before := pending_catch_reward.duplicate(true)
+	var catch_data := pending_before.duplicate(true)
+	# register_catch_stats mutates its argument and nested record collections.
+	# Keep the original receipt and a deep snapshot until the rename commits.
+	var stats_before: Dictionary = PlayerData.get_catch_stats_save_data().duplicate(true)
+	var inventory_before: Array = InventoryManager.inventory.duplicate(true)
 	if choice == "keep":
 		PlayerData.register_catch_stats(catch_data)
 	else:
-		InventoryManager.remove_fish(catch_data)
+		if not InventoryManager.remove_fish(catch_data):
+			return report_catch_save_error("Не удалось найти этот экземпляр рыбы. Улов не подтверждён.")
 	# XP was awarded at landing. Confirmation must never award it again.
 	pending_catch_reward.clear()
-	save_game()
-	return true
+	if save_game():
+		return true
+	PlayerData.set_catch_stats_from_save(stats_before)
+	InventoryManager.inventory = inventory_before
+	pending_catch_reward = pending_before
+	pending_catch_saved = true
+	return report_catch_save_error("Не удалось записать решение. Улов не изменён; повторите «Оставить» или «Отпустить». " + last_save_error)
 
 func load_game(force_reload := false) -> bool:
 	if initialized and not force_reload:
@@ -153,6 +196,8 @@ func load_game(force_reload := false) -> bool:
 	recovered_from_backup = false
 	_primary_valid = false
 	_needs_save = false
+	pending_catch_saved = false
+	last_catch_error = ""
 	var found_file := false
 	var loaded: Dictionary = {}
 	for candidate in [save_path, save_path + ".bak", save_path + ".tmp"]:
@@ -209,7 +254,7 @@ func _read_valid_save(path: String) -> Dictionary:
 	var data: Dictionary = json.data
 	if not data.has("money") or not data.has("level"):
 		return {"ok": false}
-	for key in ["save_version", "money", "level", "current_xp", "xp", "xp_to_next_level", "skill_points", "total_skill_points_earned", "health", "hunger", "body_temperature", "total_fish_caught", "total_fish_weight", "total_trophies_caught", "total_rarity_caught", "rescue_kit_claims_total", "rescue_kit_last_claim_day", "fishing_depth", "spinning_retrieve_speed", "max_items", "total_game_minutes", "current_game_minutes", "day_index", "last_real_utc_unix_time"]:
+	for key in ["save_version", "starter_spinning_kit_migration_version", "money", "level", "current_xp", "xp", "xp_to_next_level", "skill_points", "total_skill_points_earned", "health", "hunger", "body_temperature", "total_fish_caught", "total_fish_weight", "total_trophies_caught", "total_rarity_caught", "rescue_kit_claims_total", "rescue_kit_last_claim_day", "fishing_depth", "spinning_retrieve_speed", "max_items", "total_game_minutes", "current_game_minutes", "day_index", "last_real_utc_unix_time"]:
 		if data.has(key) and (not (data[key] is int or data[key] is float) or not is_finite(float(data[key]))):
 			return {"ok": false}
 	if int(data.get("save_version", 0)) > SAVE_VERSION:
@@ -274,9 +319,6 @@ func _apply_loaded_save(save_data: Dictionary) -> void:
 	var migrated_save := not (save_data as Dictionary).has("save_version")
 	save_data = _migrate_save_data(save_data as Dictionary)
 
-	# Old players already received their progression kit. Missing worn-out items
-	# must never be re-created as a side effect of loading or synchronizing level.
-	PlayerData.starter_spinning_kit_granted = bool(save_data.get("starter_spinning_kit_granted", true))
 	PlayerData.money = float(save_data.get("money", 0.0))
 	PlayerData.alpha_tester_bonus_claimed = bool(save_data.get("alpha_tester_bonus_claimed", false))
 	PlayerData.set_progression(
@@ -290,6 +332,7 @@ func _apply_loaded_save(save_data: Dictionary) -> void:
 	var missing_level_rewards := not (save_data as Dictionary).has("claimed_level_rewards")
 	if PlayerData.has_method("set_claimed_level_rewards"):
 		PlayerData.set_claimed_level_rewards(save_data.get("claimed_level_rewards", {}), missing_level_rewards)
+	var migrated_spinning_kit := PlayerData.migrate_starter_spinning_kit_state(save_data)
 	PlayerData.set_skill_state(
 		int(save_data.get("skill_points", 0)),
 		save_data.get("learned_skills", {}),
@@ -300,6 +343,7 @@ func _apply_loaded_save(save_data: Dictionary) -> void:
 	var refunded_skills := PlayerData.migrate_disabled_skill_ranks()
 	starter_tackle_granted = bool(save_data.get("starter_tackle_granted", true))
 	pending_catch_reward = (save_data.get("pending_catch_reward", {}) as Dictionary).duplicate(true)
+	pending_catch_saved = not pending_catch_reward.is_empty()
 	PlayerData.player_name = str(save_data.get("player_name", PlayerData.player_name))
 	PlayerData.set_catch_stats_from_save(save_data)
 	var missing_avatar_state := not (save_data as Dictionary).has("selected_avatar_id")
@@ -312,6 +356,7 @@ func _apply_loaded_save(save_data: Dictionary) -> void:
 		PlayerData.set_unlocked_spots(save_data.get("unlocked_spots", ["old_oak_pier"]))
 	else:
 		PlayerData.unlocked_spots = save_data.get("unlocked_spots", ["old_oak_pier"])
+	PlayerData.set_owned_items(save_data.get("owned_items", PlayerData.get_default_owned_items()))
 	var repaired_progression := false
 	if PlayerData.has_method("sync_progression_unlocks"):
 		repaired_progression = bool(PlayerData.call("sync_progression_unlocks"))
@@ -320,7 +365,6 @@ func _apply_loaded_save(save_data: Dictionary) -> void:
 	PlayerData.set_fishing_depth(float(save_data.get("fishing_depth", PlayerData.fishing_depth)))
 	if PlayerData.has_method("set_spinning_retrieve_speed"):
 		PlayerData.set_spinning_retrieve_speed(float(save_data.get("spinning_retrieve_speed", PlayerData.get_spinning_retrieve_speed())))
-	PlayerData.set_owned_items(save_data.get("owned_items", PlayerData.get_default_owned_items()))
 	var missing_survival_state := not (save_data as Dictionary).has("starter_survival_kit_granted") or not (save_data as Dictionary).has("equipped_clothing")
 	var migrated_survival_state := false
 	if PlayerData.has_method("migrate_survival_state"):
@@ -368,7 +412,7 @@ func _apply_loaded_save(save_data: Dictionary) -> void:
 		print("Game loaded")
 	if should_save_after_time_load or migrated_freshness or migrated_save or removed_zero_value_fish or missing_recent_tackle_items or missing_ranked_skill_state or missing_level_rewards or missing_condition_state or repaired_condition_state or repaired_location or repaired_progression or missing_survival_state or migrated_survival_state or missing_avatar_state or applied_test_unlock_profile:
 		_needs_save = true
-	_needs_save = _needs_save or refunded_skills > 0 or not bool(save_data.get("skill_availability_migration_done", false))
+	_needs_save = _needs_save or migrated_spinning_kit or refunded_skills > 0 or not bool(save_data.get("skill_availability_migration_done", false))
 
 func delete_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):

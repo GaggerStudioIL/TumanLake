@@ -7694,6 +7694,7 @@ func _setup_spots() -> void:
 	_apply_current_water_profile()
 
 func _connect_signals() -> void:
+	SaveManager.catch_save_failed.connect(_on_catch_save_failed)
 	spot_option_button.item_selected.connect(_on_spot_selected)
 	fish_button.pressed.connect(_trigger_fish_button_action)
 	fish_button.button_down.connect(_on_reel_button_down)
@@ -9785,25 +9786,8 @@ func _close_inventory_ui_after_guard() -> void:
 func _on_catch_keep_button_pressed() -> void:
 	if not _catch_reward_buttons_ready:
 		return
-
-	var catch_data := _pending_reward_catch.duplicate(true)
-	_pending_reward_catch = {}
-	_hide_catch_reward_popup()
-
-	var result: Dictionary = {}
-	if catch_result_handler != null:
-		result = catch_result_handler.handle_keep(catch_data)
-	else:
-		if not catch_data.is_empty():
-			PlayerData.register_catch_stats(catch_data)
-		result = {
-			"success": not catch_data.is_empty(),
-			"message": "Рыба в садке: %s\nНажми “Вытянуть”, чтобы закончить цикл." % str(catch_data.get("name", "-")),
-			"catch_data": catch_data
-		}
-	result_label.text = str(result.get("message", "Рыба в садке."))
-
-	SaveManager.save_game()
+	if not _confirm_catch_choice("keep"):
+		return
 	_return_to_idle_after_result()
 	_show_first_run_hint("sell_fish")
 	_try_show_queued_level_up_reward()
@@ -9812,29 +9796,29 @@ func _on_catch_keep_button_pressed() -> void:
 func _on_catch_release_button_pressed() -> void:
 	if not _catch_reward_buttons_ready:
 		return
-
-	var catch_data := _pending_reward_catch.duplicate(true)
-	_pending_reward_catch = {}
-	_hide_catch_reward_popup()
-
-	var result: Dictionary = {}
-	if catch_result_handler != null:
-		result = catch_result_handler.handle_release(catch_data)
-	else:
-		var removed := not catch_data.is_empty() and InventoryManager.remove_fish(catch_data)
-		var fallback_message := "Рыба отпущена.\nНажми “Вытянуть”, чтобы закончить цикл."
-		if removed:
-			fallback_message = "Рыба отпущена: %s\nXP за поимку сохранён. Нажми “Вытянуть”." % str(catch_data.get("name", "-"))
-		result = {
-			"success": removed,
-			"message": fallback_message,
-			"catch_data": catch_data
-		}
-	result_label.text = str(result.get("message", "Рыба отпущена."))
-
-	SaveManager.save_game()
+	if not _confirm_catch_choice("release"):
+		return
 	_return_to_idle_after_result()
 	_try_show_queued_level_up_reward()
+
+func _confirm_catch_choice(choice: String) -> bool:
+	var catch_data := _pending_reward_catch.duplicate(true)
+	var result: Dictionary
+	if catch_result_handler != null:
+		result = catch_result_handler.handle_keep(catch_data) if choice == "keep" else catch_result_handler.handle_release(catch_data)
+	else:
+		result = {"success": SaveManager.resolve_catch_reward(choice), "message": SaveManager.last_catch_error}
+	if not bool(result.get("success", false)):
+		result_label.text = str(result.get("message", SaveManager.last_catch_error))
+		return false
+	_pending_reward_catch = {}
+	_hide_catch_reward_popup()
+	result_label.text = str(result.get("message", "Улов сохранён."))
+	return true
+
+func _on_catch_save_failed(message: String) -> void:
+	result_label.text = message
+	_show_toast(message, false)
 
 func _set_inventory_category(category: String) -> void:
 	inventory_ui._set_inventory_category(category)
@@ -10368,7 +10352,8 @@ func _on_fish_caught(catch_data: Dictionary, restored := false) -> void:
 		xp_text
 	]
 	_reset_reeling_ui()
-	SaveManager.save_game()
+	if SaveManager.pending_catch_saved:
+		SaveManager.retry_pending_catch_save()
 	_update_ui()
 	if wait_for_final_visual:
 		await fishing_presence_ui.final_catch_visual_finished
@@ -10376,6 +10361,8 @@ func _on_fish_caught(catch_data: Dictionary, restored := false) -> void:
 			return
 	if catch_popup_controller != null:
 		catch_popup_controller.show_catch_result(catch_data)
+	if not SaveManager.last_catch_error.is_empty():
+		_on_catch_save_failed(SaveManager.last_catch_error)
 
 func _on_fishing_failed_detailed(failure_data: Dictionary) -> void:
 	_play_line_break_sfx_if_needed(failure_data)

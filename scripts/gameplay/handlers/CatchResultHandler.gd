@@ -11,7 +11,7 @@ func handle_keep(catch_data: Dictionary) -> Dictionary:
 
 	if not SaveManager.resolve_catch_reward("keep"):
 		result["success"] = false
-		result["message"] = "Улов уже подтверждён."
+		result["message"] = SaveManager.last_catch_error if not SaveManager.pending_catch_reward.is_empty() else "Улов уже подтверждён."
 		return result
 	result["success"] = true
 	result["message"] = "Рыба в садке: %s\nНажми “Вытянуть”, чтобы закончить цикл." % str(catch_data.get("name", "-"))
@@ -26,7 +26,7 @@ func handle_release(catch_data: Dictionary) -> Dictionary:
 		return result
 
 	result["success"] = false
-	result["message"] = "Рыба отпущена.\nНажми “Вытянуть”, чтобы закончить цикл."
+	result["message"] = SaveManager.last_catch_error if not SaveManager.pending_catch_reward.is_empty() else "Улов уже подтверждён."
 	return result
 
 

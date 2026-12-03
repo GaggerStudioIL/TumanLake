@@ -4061,6 +4061,7 @@ var recent_tackle_items: Dictionary = get_default_recent_tackle_items()
 var equipped_clothing: Dictionary = get_default_equipped_clothing()
 var starter_survival_kit_granted := false
 var starter_spinning_kit_granted := false
+var starter_spinning_kit_migration_version := 1
 var health: float = 100.0
 var body_temperature: float = 36.6
 var hunger: float = 100.0
@@ -4537,6 +4538,8 @@ func claim_level_reward(reward_level: int) -> Dictionary:
 		if typeof(item_reward) != TYPE_DICTIONARY:
 			continue
 		var item_id := str(item_reward.get("id", "")).strip_edges()
+		if reward_level == 8 and starter_spinning_kit_granted and STARTER_REEL_TACKLE_ITEM_IDS.has(item_id):
+			continue
 		var quantity: int = maxi(int(item_reward.get("quantity", 1)), 1)
 		if bool(item_reward.get("grant_if_missing", false)) and not get_owned_item(item_id).is_empty():
 			continue
@@ -4549,6 +4552,8 @@ func claim_level_reward(reward_level: int) -> Dictionary:
 			continue
 		granted_items.append(granted_item)
 
+	if reward_level == 8:
+		starter_spinning_kit_granted = true
 	return {
 		"success": true,
 		"level": reward_level,
@@ -5002,6 +5007,24 @@ func _is_spinning_progression_item(item: Dictionary) -> bool:
 		return true
 	return bool(stats.get("requires_reel", item.get("requires_reel", false)))
 
+func migrate_starter_spinning_kit_state(saved: Dictionary) -> bool:
+	var previous := bool(saved.get("starter_spinning_kit_granted", false))
+	var version := int(saved.get("starter_spinning_kit_migration_version", 0))
+	starter_spinning_kit_granted = previous
+	if version < 1:
+		# Use the reward ledger / historical level gate, never remaining gear.
+		# A pre-unlock or unclaimed level-8 flag from f8cb37d was not a grant.
+		if _is_level_reward_claimed(8):
+			starter_spinning_kit_granted = true
+		elif level <= 8:
+			starter_spinning_kit_granted = false
+		elif not saved.has("starter_spinning_kit_granted"):
+			# Before f8cb37d, synchronization supplied eligible players above 8.
+			starter_spinning_kit_granted = true
+		# Above 8 an existing marker is ambiguous; preserve it conservatively.
+	starter_spinning_kit_migration_version = 1
+	return version < 1 or previous != starter_spinning_kit_granted
+
 func _grant_starter_spinning_kit_if_needed() -> bool:
 	if starter_spinning_kit_granted:
 		return false
@@ -5013,15 +5036,14 @@ func _grant_starter_spinning_kit_if_needed() -> bool:
 		return false
 
 	starter_spinning_kit_granted = true
-	var changed := false
 	for item_id in STARTER_REEL_TACKLE_ITEM_IDS:
 		if not get_owned_item(str(item_id)).is_empty():
 			continue
 		var starter_item := _make_owned_catalog_item(str(item_id), 1)
 		if not starter_item.is_empty():
 			owned_items.append(starter_item)
-			changed = true
-	return changed
+	# The receipt itself changed even when every starter item was already owned.
+	return true
 
 
 func get_selected_avatar_id() -> String:

@@ -66,6 +66,8 @@ func _run() -> void:
 	_test_skills()
 	_test_hook_and_xp()
 	await _test_catch_and_commerce()
+	var followup_cases = load("res://tests/catch_save_and_kit_cases.gd").new()
+	await followup_cases.run(self)
 	var output := "Release regression: %d checks, %d failures\n" % [checks, failures.size()]
 	output += "\n".join(report) + "\n" + "\n".join(failures)
 	var file := FileAccess.open(test_directory.path_join("report.txt"), FileAccess.WRITE)
