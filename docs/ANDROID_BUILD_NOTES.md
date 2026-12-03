@@ -2,6 +2,30 @@
 
 Этот документ описывает базовый порядок подготовки Android beta-билда для тестеров.
 
+## Текущий кандидат: v0.1.0-beta.8 — Stability Update
+
+Дата: 2026-12-03. `GameVersion` и Android preset синхронизированы: `0.1.0-beta.8`, versionCode `552`, package `com.tumanlake.game`, ARMv7/ARM64. Сохраняется существующий beta-ключ; отдельный production-ключ не создавался. Сертификат сравнивается с локальным beta.7. Подписанный APK собирается release-шаблоном, без `debuggable` и игровых тестовых бонусов.
+
+Локальный кандидат: `build/RybnoeMesto_0.1.0-beta.8.apk`. Размер, хеш, проверенный коммит и результаты аудита APK: [BETA8_STABILITY_REPORT.md](BETA8_STABILITY_REPORT.md). Устройства ADB не обнаружены. Установка, обновление, касания, сворачивание, FPS и нагрев на Android не проверены. **Рассылка ожидает [ручного подтверждения Android](BETA8_ANDROID_MANUAL_CHECKLIST.md).**
+
+Повторная сборка из корня проекта, используя прежний ключ подписи и Android SDK Build Tools 35.0.1:
+
+```powershell
+$betaGodot = '<Godot 4.6.2 console.exe>'
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = '<путь к существующему beta-ключу>'
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = '<alias существующего ключа>'
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = ([Net.NetworkCredential]::new('', (Read-Host 'Пароль ключа' -AsSecureString))).Password
+& $betaGodot --headless --path . --export-release Android build/RybnoeMesto_0.1.0-beta.8.apk
+if ($LASTEXITCODE -ne 0) { throw 'Экспорт не завершился успешно' }
+& ./tools/patch_android_themed_icon.ps1 -ApkPath build/RybnoeMesto_0.1.0-beta.8.apk -KeystorePath $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH -KeyAlias $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER -StorePass $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -KeyPass $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
+& $betaGodot --headless --path . --script res://tests/export_resource_audit.gd -- --test-profile=android_resources_unique
+& ./tools/verify_android_apk.ps1 -ApkPath build/RybnoeMesto_0.1.0-beta.8.apk -PreviousApkPath build/RybnoeMesto_0.1.0-beta.7.apk
+```
+
+Каждый отдельный пробник запускается с новым `--test-profile`. APK, keystore, пароли и локальные отчёты не добавляются в Git. `verify_android_apk.ps1` проверяет подпись, package/version, обе ABI, ZIP-выравнивание, adaptive/themed icon и реальное наличие ресурсов/их remap в APK. Совпадение сертификата само по себе не заменяет установку обновления на устройстве.
+
+Переменные подписи поддерживаются [экспортом Godot 4.6](https://docs.godotengine.org/en/4.6/tutorials/export/exporting_for_android.html#environment-variables). ZIP-выравнивание проверяется командой `zipalign -c -P 16 4` согласно [документации Android](https://developer.android.com/tools/zipalign); это отдельная статическая проверка, а не запуск на 16-КиБ устройстве.
+
 ## 1. Перед сборкой
 
 Перед каждой Android-сборкой пройти:
@@ -45,7 +69,7 @@ Project -> Export
 - package name не изменён случайно;
 - package id принят осознанно до публичной публикации;
 - version/name соответствуют текущему beta-билду;
-- основной запуск идёт через `res://scenes/intro/IntroCinematic.tscn`;
+- основной запуск идёт через `res://scenes/loading/LoadingScreen.tscn`, затем интро/Main;
 - build создаётся из актуальной ветки.
 
 ## 4. Подпись билда
