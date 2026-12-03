@@ -1,6 +1,6 @@
 # Исправления к выпуску — 2026-12-03
 
-Основа: `076069375b684fb2d113d9492e92531c92aa7843`, ветка `master`, Godot 4.6.2. Новый APK с этими изменениями пока не опубликован. Цвета, шрифты, стили, графика и структура экранов сохранены; скрыты отключённые элементы и убраны пустые места между оставшимися вкладками.
+Проверенный код: [5c9bcae4c99707a67c8e2cec6b3e73d876d408ef](https://github.com/GaggerStudioIL/TumanLake/commit/5c9bcae4c99707a67c8e2cec6b3e73d876d408ef), ветка `master`, Godot 4.6.2. Базовый этап исправлений — `f8cb37d60b238c60e0c5ca05810c244b0e6d379e` поверх `076069375b684fb2d113d9492e92531c92aa7843`. Новый APK с этими изменениями не собирался. Цвета, шрифты, стили, графика и структура экранов сохранены; на базовом этапе скрыты отключённые элементы и убраны пустые места между оставшимися вкладками.
 
 Повторная проверка двух оставшихся ошибок выполнена поверх актуального `f8cb37d60b238c60e0c5ca05810c244b0e6d379e`. Обе ошибки воспроизводились: отсутствующий флаг спиннингового набора считался `true`, подтверждение улова сообщало об успехе после неудачной записи. Последующие изменения касаются миграции, согласованности сохранения и сообщений об ошибках. Дизайн и игровой баланс не менялись; выживание остаётся отключённым.
 
@@ -83,12 +83,22 @@
 Из корня проекта, передав свой путь к Godot:
 
 ```powershell
-& '<Godot 4.6.2 console.exe>' --headless --path . --editor --import --quit
-& ./tools/test_release.ps1 -GodotPath '<Godot 4.6.2 console.exe>'
-& ./tools/test_release.ps1 -GodotPath '<Godot 4.6.2 console.exe>' -Render
+$releaseGodot = '<полный путь к Godot 4.6.2 console.exe>'
+& $releaseGodot --headless --path . --editor --import --quit -- --test-profile=release_import
+if ($LASTEXITCODE -ne 0) { throw 'Импорт не завершился успешно' }
+
+& ./tools/test_release.ps1 -GodotPath $releaseGodot
+if ($LASTEXITCODE -ne 0) { throw 'Headless-проверки не пройдены' }
+Copy-Item -LiteralPath build/release-review/regression-report.txt -Destination build/release-review/followup-headless-report.txt
+Copy-Item -LiteralPath build/release-review/regression-output.log -Destination build/release-review/followup-headless-output.log
+
+& ./tools/test_release.ps1 -GodotPath $releaseGodot -Render
+if ($LASTEXITCODE -ne 0) { throw 'OpenGL-проверки не пройдены' }
 ```
 
 Скрипт создаёт уникальный профиль `build/regression-saves/release_suite_...`. Ни один сценарий не изменяет настоящий `user://save_game.json`. Лог проверяется на `SCRIPT ERROR`, даже при коде выхода движка 0. Отчёты и скриншоты: `build/release-review/` (не входят в Git/экспорт).
+
+Каждый запуск заменяет общие `regression-report.txt` и `regression-output.log`. Команды выше сохраняют headless-отчёт и лог перед прогоном OpenGL; исходные отчёты отдельных запусков также остаются в `build/regression-saves/release_suite_.../cases/report.txt`. Код выхода импорта сам по себе недостаточен: его вывод нужно проверить на `SCRIPT ERROR` и ошибки разбора/загрузки ресурсов. Результаты относятся к указанному коммиту кода; новый прогон фиксируется отдельно при изменении реализации.
 
 Предыдущий прогон `f8cb37d`: **369 проверок, 0 падений** в headless и в отдельном прогоне с OpenGL-рендерингом. Проверены все 57 импортированных миниатюр, пути, размеры и пропорции. Оригинальные изображения и темы не изменены. Результат повторного полного прогона с новыми сценариями приведён ниже.
 
