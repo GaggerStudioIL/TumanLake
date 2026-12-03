@@ -69,7 +69,7 @@ const SKILLS := {
 		"title": "Мягкая подсечка",
 		"tree_id": "float_fishing",
 		"icon": "hook",
-		"description": "Повышает шанс успешной подсечки и снижает риск плохой засечки в начале вываживания.",
+		"description": "Расширяет окно успешной подсечки и улучшает удержание рыбы в начале вываживания.",
 		"effect_type": "hook_success_chance",
 		"effect_value_per_rank": [0.03, 0.06, 0.09, 0.12, 0.15],
 		"ui_order": 1
@@ -619,7 +619,16 @@ const SKILLS := {
 }
 
 func get_tree_ids() -> Array:
-	return TREE_ORDER.duplicate()
+	var result: Array = []
+	for tree_id in TREE_ORDER:
+		if not get_tree_skill_ids(tree_id).is_empty():
+			result.append(tree_id)
+	return result
+
+func is_skill_available(skill_id: String) -> bool:
+	# Only the pole skill effects currently have consumers in the fishing loop.
+	# Keep the other definitions for save compatibility, but do not sell inert bonuses.
+	return SKILLS.has(skill_id) and str(SKILLS[skill_id].get("tree_id", "")) == "float_fishing"
 
 func get_branch_ids() -> Array:
 	return get_tree_ids()
@@ -652,7 +661,7 @@ func get_tree_skill_ids(tree_id: String) -> Array:
 	var result: Array = []
 	for skill_id in SKILLS.keys():
 		var skill: Dictionary = SKILLS[skill_id]
-		if str(skill.get("tree_id", "")) == tree_id:
+		if is_skill_available(str(skill_id)) and str(skill.get("tree_id", "")) == tree_id:
 			result.append(str(skill_id))
 	result.sort_custom(func(a, b): return int(SKILLS[a].get("ui_order", 0)) < int(SKILLS[b].get("ui_order", 0)))
 	return result
@@ -699,6 +708,8 @@ func is_skill_unlocked(skill_id: String) -> bool:
 	return bool(can_upgrade_skill(skill_id).get("unlocked", false))
 
 func can_upgrade_skill(skill_id: String) -> Dictionary:
+	if not is_skill_available(skill_id):
+		return {"can_upgrade": false, "unlocked": false, "reason": "Этот навык пока недоступен."}
 	var skill := get_skill(skill_id)
 	if skill.is_empty():
 		return {"can_upgrade": false, "unlocked": false, "reason": "Навык не найден."}
@@ -786,8 +797,9 @@ func get_skill_effects_for_rank(skill_id: String, rank: int) -> Dictionary:
 	if skill.is_empty() or rank <= 0:
 		return result
 
+	rank = clampi(rank, 0, int(skill.get("max_rank", 5)))
 	var effects = skill.get("effects", {})
-	if effects is Dictionary:
+	if effects is Dictionary and not (effects as Dictionary).is_empty():
 		for effect_id in (effects as Dictionary).keys():
 			result[str(effect_id)] = _get_ranked_effect_value((effects as Dictionary)[effect_id], rank)
 		return result
@@ -797,6 +809,17 @@ func get_skill_effects_for_rank(skill_id: String, rank: int) -> Dictionary:
 		return result
 	result[effect_type] = _get_ranked_effect_value(skill.get("effect_value_per_rank", []), rank)
 	return result
+
+func get_effect_title(effect_id: String) -> String:
+	return str({
+		"hook_success_chance": "Окно подсечки",
+		"float_reeling_stability": "Стабильность поплавка",
+		"fish_escape_chance_reduction": "Снижение риска схода",
+		"thin_tackle_break_reduction": "Защита лески и поводка",
+		"double_bait_bite_bonus": "Привлекательность подходящей двойной наживки",
+		"float_fishing_xp_bonus": "Опыт за маховую ловлю",
+		"cautious_fish_bite_chance": "Привлекательность осторожной рыбы"
+	}.get(effect_id, "Бонус"))
 
 func _get_ranked_effect_value(value, rank: int) -> float:
 	if value is Array:

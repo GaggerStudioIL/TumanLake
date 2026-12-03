@@ -25,6 +25,9 @@ var _condition_quality_bonus_minutes_remaining := 0.0
 
 
 func _ready() -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		set_process(false)
+		return
 	if PlayerData.has_method("ensure_condition_defaults"):
 		PlayerData.ensure_condition_defaults()
 	_last_total_game_minutes = _get_total_game_minutes()
@@ -33,6 +36,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return
 	_tick_warning_cooldowns(delta)
 	var elapsed_game_minutes := _consume_elapsed_game_minutes(delta)
 	if elapsed_game_minutes > 0.0:
@@ -43,6 +48,8 @@ func _process(delta: float) -> void:
 
 
 func update_condition(elapsed_game_minutes: float) -> bool:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return false
 	if elapsed_game_minutes <= 0.0:
 		return false
 
@@ -159,6 +166,8 @@ func get_wellbeing_label() -> String:
 
 
 func get_condition_quality() -> float:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return 1.0
 	var penalty := 0.0
 	var health := clampf(float(PlayerData.health), 0.0, 100.0)
 	var body_temperature := float(PlayerData.body_temperature)
@@ -179,6 +188,14 @@ func get_condition_quality() -> float:
 
 
 func get_fishing_modifiers() -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {
+			"condition_quality": 1.0, "bite_chance_multiplier": 1.0,
+			"bite_window_multiplier": 1.0, "reeling_difficulty_multiplier": 1.0,
+			"escape_risk_multiplier": 1.0, "tension_fail_time_multiplier": 1.0,
+			"false_nudge_chance_multiplier": 1.0, "error_chance_multiplier": 1.0,
+			"reaction_multiplier": 1.0
+		}
 	var raw_quality := get_condition_quality()
 	var penalty_multiplier := _get_progression_survival_multiplier("condition_penalty_multiplier", 1.0)
 	var quality := clampf(1.0 - (1.0 - raw_quality) * penalty_multiplier, 0.12, 1.0)
@@ -196,6 +213,8 @@ func get_fishing_modifiers() -> Dictionary:
 
 
 func can_start_fishing() -> bool:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return true
 	if float(PlayerData.health) < MIN_WELLBEING_TO_FISH:
 		return false
 	var temperature_status := get_temperature_status()
@@ -209,6 +228,8 @@ func get_fishing_block_message() -> String:
 
 
 func rest_to_safe_state() -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return
 	PlayerData.body_temperature = DEFAULT_BODY_TEMPERATURE
 	PlayerData.health = maxf(float(PlayerData.health), 65.0)
 	PlayerData.hunger = maxf(float(PlayerData.hunger), 45.0)
@@ -224,7 +245,7 @@ func leave_to_camp_and_rest() -> void:
 
 
 func can_use_agamim_cabin() -> bool:
-	return str(PlayerData.current_waterbody) == "agamin_lake"
+	return BuildConfig.ENABLE_SURVIVAL and str(PlayerData.current_waterbody) == "agamin_lake"
 
 
 func rest_at_agamim_cabin() -> Dictionary:
@@ -250,6 +271,8 @@ func normalize_temperature_at_agamim_cabin() -> Dictionary:
 
 
 func apply_consumable_item(item: Dictionary) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"success": false, "message": "Выживание отключено."}
 	if item.is_empty():
 		return {"success": false, "message": "Предмет не найден."}
 	var category := str(item.get("category", ""))
@@ -281,6 +304,8 @@ func apply_consumable_item(item: Dictionary) -> Dictionary:
 
 
 func use_shelter_item(item: Dictionary) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"success": false, "message": "Выживание отключено."}
 	if item.is_empty() or str(item.get("category", "")) != "shelter":
 		return {"success": false, "message": "Укрытие не найдено."}
 	var stats: Dictionary = item.get("stats", {}) if typeof(item.get("stats", {})) == TYPE_DICTIONARY else {}
@@ -288,6 +313,8 @@ func use_shelter_item(item: Dictionary) -> Dictionary:
 
 
 func _apply_rest_effect(stats: Dictionary, source_name: String) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"success": false, "message": "Выживание отключено."}
 	var rest_minutes := maxf(float(stats.get("rest_minutes", 60.0)), 10.0)
 	_advance_game_time(rest_minutes)
 	if bool(stats.get("normalize_temperature", false)):
@@ -310,6 +337,8 @@ func _mark_changed_and_save() -> void:
 
 
 func get_environment_state() -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {}
 	var time_manager := _get_time_manager()
 	var weather_state := WeatherUIHelperScript.get_current_weather_state(time_manager)
 	var wind_state := _get_wind_state()

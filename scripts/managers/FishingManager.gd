@@ -2630,6 +2630,8 @@ func _get_leader_fish_bite_multiplier(fish: Dictionary) -> float:
 	var cautious := max_weight <= 0.8 or behavior == "calm" or behavior == "cautious" or behavior == "shy"
 	var active := behavior == "aggressive" or behavior == "erratic"
 	var multiplier := 1.0 + float(_tackle_stats.get("leader_cautious_bite_bonus", 0.0)) * (1.0 if cautious else 0.30)
+	if cautious:
+		multiplier *= 1.0 + clampf(float(_tackle_stats.get("cautious_fish_bite_bonus", 0.0)), 0.0, 0.20)
 
 	if length_cm <= 15:
 		if active:
@@ -3785,6 +3787,7 @@ func _finish_reeling_success() -> void:
 
 	_fishing_cycle_id += 1
 	var catch_data: Dictionary = FishFreshnessManager.stamp_catch(PlayerData.prepare_record_info(_current_catch.duplicate(true)))
+	catch_data["catch_instance_id"] = Crypto.new().generate_random_bytes(16).hex_encode()
 	var wear_result := _apply_reeling_wear("caught")
 	var added: bool = InventoryManager.add_fish(catch_data)
 
@@ -3800,6 +3803,7 @@ func _finish_reeling_success() -> void:
 		var signal_data: Dictionary = catch_data.duplicate(true)
 		signal_data["tackle_wear"] = wear_result
 		signal_data["xp_result"] = _award_catch_xp(catch_data)
+		SaveManager.stage_catch_reward(signal_data)
 		fish_caught.emit(signal_data)
 	else:
 		_emit_fishing_failure(
@@ -4124,7 +4128,8 @@ func _award_catch_xp(catch_data: Dictionary) -> Dictionary:
 
 	var skill_effects := PlayerData.get_skill_effects()
 	var xp_multiplier: float = 1.0 + float(skill_effects.get("xp_bonus", 0.0))
-	xp_multiplier += float(skill_effects.get("float_fishing_xp_bonus", 0.0))
+	if PlayerData.get_current_tackle_type() == PlayerData.DEFAULT_TACKLE_TYPE:
+		xp_multiplier += float(skill_effects.get("float_fishing_xp_bonus", 0.0))
 	var catch_rank := str(catch_data.get("catch_rank", "normal"))
 	var rarity := str(catch_data.get("rarity", "common"))
 	if catch_rank == "trophy" or catch_rank == "rarity" or rarity == "rare" or rarity == "very_rare" or rarity == "legendary":

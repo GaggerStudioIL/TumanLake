@@ -246,7 +246,7 @@ func _make_profile_avatar_panel() -> VBoxContainer:
 
 	var portrait := TextureRect.new()
 	portrait.name = "ProfileAvatarImage"
-	portrait.texture = PlayerData.get_selected_avatar_big_texture() if PlayerData.has_method("get_selected_avatar_big_texture") else PlayerAvatarData.get_big_texture(PlayerAvatarData.DEFAULT_AVATAR_ID)
+	portrait.texture = PlayerAvatarData.get_portrait_thumbnail(PlayerData.get_selected_avatar_id())
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -382,7 +382,7 @@ func _add_avatar_picker_button(parent: Control, avatar: Dictionary) -> void:
 
 	var image := TextureRect.new()
 	image.name = "AvatarPickerImage"
-	image.texture = PlayerAvatarData.get_big_texture(avatar_id)
+	image.texture = PlayerAvatarData.get_portrait_thumbnail(avatar_id)
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -591,7 +591,7 @@ func _add_help_section() -> void:
 			["Зачётная и трофейная рыба", "Зачётная рыба достигла минимального полезного веса и стоит дороже мелочи. Трофейная рыба сильно превышает норму вида и получает большой ценовой бонус."]
 		]],
 		["Развитие", [
-			["Навыки", "За повышение уровня игрок получает очки навыков. Ветки развивают разные стили ловли, ремесло, кулинарию и выживание. Финальные навыки требуют вложений в ветку и ключевых умений."],
+			["Навыки", "За повышение уровня игрок получает очки навыков. Сейчас доступны работающие навыки маховой ловли. Финальный навык требует вложений в ветку и ключевых умений."],
 			["Очки навыков", "Чем выше уровень, тем больше очков даётся за следующий уровень. Обычные навыки имеют ранги, и каждый следующий ранг стоит дороже."],
 			["Ремесло", "Ремесленные навыки готовят добычу наживки, создание поводков, прикормки и ремонт снастей. Часть возможностей может открываться позже по мере развития механик."],
 			["Кулинария и выживание", "Кулинария готовит еду и будущие бонусы. Выживание снижает влияние холода, жары, ночной рыбалки и расход энергии на сложных водоёмах."]
@@ -601,6 +601,8 @@ func _add_help_section() -> void:
 	for section in sections:
 		_add_help_section_title(str(section[0]))
 		for topic in section[1]:
+			if str(topic[0]) in ["Ремесло", "Кулинария и выживание"]:
+				continue
 			_add_help_card(str(topic[0]), str(topic[1]))
 	_add_rescue_kit_card()
 

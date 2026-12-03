@@ -1,14 +1,35 @@
 extends Node
 
 const SAVE_PATH := "user://save_game.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+
+var save_path := SAVE_PATH
+var initialized := false
+var saving_blocked := false
+var last_load_error := ""
+var last_save_error := ""
+var recovered_from_backup := false
+var pending_catch_reward: Dictionary = {}
+var starter_tackle_granted := false
+var _primary_valid := false
+var _needs_save := false
 
 var intro_enabled: bool = true
 var _intro_setting_loaded_from_disk: bool = false
 
-func save_game() -> void:
-	if InventoryManager.has_method("purge_zero_value_fish"):
-		InventoryManager.purge_zero_value_fish()
+func _ready() -> void:
+	# Isolated profiles are available only when running from the editor binary.
+	if OS.has_feature("editor"):
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--test-profile="):
+				var profile := argument.trim_prefix("--test-profile=")
+				if profile.is_valid_identifier():
+					save_path = "res://build/regression-saves/%s/save_game.json" % profile
+	load_game()
+
+func save_game() -> bool:
+	if not initialized or saving_blocked:
+		return false
 
 	var time_save_data := _get_time_save_data()
 	var save_data := {
@@ -27,6 +48,10 @@ func save_game() -> void:
 		"skill_points": PlayerData.skill_points,
 		"total_skill_points_earned": PlayerData.total_skill_points_earned,
 		"learned_skills": PlayerData.get_skill_ranks_save_data() if PlayerData.has_method("get_skill_ranks_save_data") else PlayerData.learned_skills,
+		"skill_availability_migration_done": PlayerData.skill_availability_migration_done,
+		"starter_tackle_granted": starter_tackle_granted,
+		"starter_spinning_kit_granted": PlayerData.starter_spinning_kit_granted,
+		"pending_catch_reward": pending_catch_reward.duplicate(true),
 		"skill_tree_points": PlayerData.get_skill_tree_points_save_data() if PlayerData.has_method("get_skill_tree_points_save_data") else {},
 		"player_name": PlayerData.player_name,
 		"selected_avatar_id": PlayerData.get_selected_avatar_id() if PlayerData.has_method("get_selected_avatar_id") else str(PlayerData.selected_avatar_id),
@@ -68,21 +93,90 @@ func save_game() -> void:
 		"last_real_utc_unix_time": float(time_save_data.get("last_real_utc_unix_time", 0.0))
 	}
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var temporary_path := save_path + ".tmp"
+	var directory_error := DirAccess.make_dir_recursive_absolute(save_path.get_base_dir())
+	if directory_error != OK:
+		return _save_failed("Не удалось создать папку сохранения.")
+	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
 	if file == null:
-		print("Save failed")
-		return
+		return _save_failed("Не удалось открыть временное сохранение.")
 
 	file.store_string(JSON.stringify(save_data))
+	file.flush()
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK or not bool(_read_valid_save(temporary_path).get("ok", false)):
+		return _save_failed("Не удалось проверить новое сохранение; прежний прогресс сохранён.")
+	# Never rotate a corrupt primary over a known-good backup after recovery.
+	if _primary_valid and FileAccess.file_exists(save_path):
+		var backup_temporary_path := save_path + ".bak.tmp"
+		if DirAccess.copy_absolute(save_path, backup_temporary_path) != OK:
+			return _save_failed("Не удалось сохранить резервную копию.")
+		if not bool(_read_valid_save(backup_temporary_path).get("ok", false)):
+			return _save_failed("Резервная копия не прошла проверку.")
+		if DirAccess.rename_absolute(backup_temporary_path, save_path + ".bak") != OK:
+			return _save_failed("Не удалось обновить резервную копию.")
+	if DirAccess.rename_absolute(temporary_path, save_path) != OK:
+		return _save_failed("Не удалось заменить сохранение; рабочая копия сохранена.")
+	_primary_valid = true
+	last_save_error = ""
+	return true
 
-	if BuildConfig.ENABLE_VERBOSE_LOGS:
-		print("Game saved")
+func _save_failed(message: String) -> bool:
+	last_save_error = message
+	push_error(message)
+	return false
 
-func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		if BuildConfig.ENABLE_VERBOSE_LOGS:
-			print("No save file yet")
+func stage_catch_reward(catch_data: Dictionary) -> bool:
+	pending_catch_reward = catch_data.duplicate(true)
+	return save_game()
+
+func resolve_catch_reward(choice: String) -> bool:
+	if pending_catch_reward.is_empty() or not choice in ["keep", "release"]:
+		return false
+	var catch_data := pending_catch_reward.duplicate(true)
+	if choice == "keep":
+		PlayerData.register_catch_stats(catch_data)
+	else:
+		InventoryManager.remove_fish(catch_data)
+	# XP was awarded at landing. Confirmation must never award it again.
+	pending_catch_reward.clear()
+	save_game()
+	return true
+
+func load_game(force_reload := false) -> bool:
+	if initialized and not force_reload:
+		return not saving_blocked
+	initialized = false
+	saving_blocked = false
+	last_load_error = ""
+	recovered_from_backup = false
+	_primary_valid = false
+	_needs_save = false
+	var found_file := false
+	var loaded: Dictionary = {}
+	for candidate in [save_path, save_path + ".bak", save_path + ".tmp"]:
+		if not FileAccess.file_exists(candidate):
+			continue
+		found_file = true
+		var result := _read_valid_save(candidate)
+		if bool(result.get("unsupported_version", false)):
+			saving_blocked = true
+			last_load_error = "Сохранение создано более новой версией игры. Автосохранение отключено; файлы не изменены."
+			initialized = true
+			return false
+		if bool(result.get("ok", false)):
+			loaded = result.get("data", {})
+			_primary_valid = candidate == save_path
+			recovered_from_backup = candidate != save_path
+			break
+	if loaded.is_empty() and found_file:
+		saving_blocked = true
+		last_load_error = "Сохранение и резервная копия повреждены или недоступны. Автосохранение отключено, прежние файлы не изменены."
+		initialized = true
+		push_error(last_load_error)
+		return false
+	if loaded.is_empty():
 		var time_manager := _get_time_manager()
 		if time_manager != null and time_manager.has_method("initialize_new_game_time"):
 			time_manager.call("initialize_new_game_time", false)
@@ -92,33 +186,97 @@ func load_game() -> void:
 			PlayerData.call("sync_progression_unlocks")
 		if BuildConfig.ENABLE_TEST_UNLOCK_PROFILE:
 			_apply_test_unlock_profile()
+		starter_tackle_granted = true
+		PlayerData.skill_availability_migration_done = true
+		initialized = true
 		save_game()
-		return
+		return true
+	_apply_loaded_save(loaded)
+	initialized = true
+	if _needs_save or recovered_from_backup:
+		save_game()
+	return true
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+func _read_valid_save(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		print("Load failed")
-		return
-
-	var text := file.get_as_text()
-	file.close()
-
+		return {"ok": false}
 	var json := JSON.new()
-	var error := json.parse(text)
+	var error := json.parse(file.get_as_text())
+	file.close()
+	if error != OK or not (json.data is Dictionary):
+		return {"ok": false}
+	var data: Dictionary = json.data
+	if not data.has("money") or not data.has("level"):
+		return {"ok": false}
+	for key in ["save_version", "money", "level", "current_xp", "xp", "xp_to_next_level", "skill_points", "total_skill_points_earned", "health", "hunger", "body_temperature", "total_fish_caught", "total_fish_weight", "total_trophies_caught", "total_rarity_caught", "rescue_kit_claims_total", "rescue_kit_last_claim_day", "fishing_depth", "spinning_retrieve_speed", "max_items", "total_game_minutes", "current_game_minutes", "day_index", "last_real_utc_unix_time"]:
+		if data.has(key) and (not (data[key] is int or data[key] is float) or not is_finite(float(data[key]))):
+			return {"ok": false}
+	if int(data.get("save_version", 0)) > SAVE_VERSION:
+		return {"ok": false, "unsupported_version": true}
+	if int(data.level) < 1:
+		return {"ok": false}
+	for key in ["owned_items", "inventory", "upgrades", "unlocked_spots", "unlocked_waterbodies", "trophy_catches"]:
+		if data.has(key) and not (data[key] is Array):
+			return {"ok": false}
+	for key in ["current_tackle", "condition", "economy", "gameplay", "pending_catch_reward", "personal_records", "biggest_fish_by_species", "audio", "radio", "claimed_level_rewards", "recent_tackle_items", "equipped_clothing", "game_time", "skill_tree_points"]:
+		if data.has(key) and not (data[key] is Dictionary):
+			return {"ok": false}
+	for key in ["inventory", "owned_items"]:
+		for item in data.get(key, []):
+			if not (item is Dictionary):
+				return {"ok": false}
+			if not _valid_numeric_fields(item, ["weight", "price", "quantity", "durability"]):
+				return {"ok": false}
+			if item.has("stats") and (not (item.stats is Dictionary) or not _valid_numeric_fields(item.stats, ["durability", "wear_rate", "required_level"])):
+				return {"ok": false}
+	if not _valid_numeric_fields(data.get("condition", {}), ["health", "hunger", "body_temperature"]):
+		return {"ok": false}
+	if not _valid_numeric_fields(data.get("game_time", {}), ["total_game_minutes", "current_game_minutes", "day_index", "last_real_utc_unix_time"]):
+		return {"ok": false}
+	for component in data.get("current_tackle", {}).values():
+		if not (component is Dictionary) or not _valid_numeric_fields(component, ["quantity", "durability", "price"]):
+			return {"ok": false}
+	var pending: Dictionary = data.get("pending_catch_reward", {})
+	if not pending.is_empty():
+		if not pending.has_all(["id", "name", "weight", "price", "catch_instance_id"]):
+			return {"ok": false}
+		if not _valid_numeric_fields(pending, ["weight", "price"]) or not (pending.get("xp_result", {}) is Dictionary):
+			return {"ok": false}
+		if not _valid_numeric_fields(pending.get("xp_result", {}), ["gained_xp", "level", "levels_gained", "current_xp", "previous_level", "xp_to_next_level", "skill_points_gained"]):
+			return {"ok": false}
+		var found_catch := false
+		for fish in data.get("inventory", []):
+			if str(fish.get("catch_instance_id", "")) == str(pending.catch_instance_id) and str(pending.catch_instance_id) != "":
+				found_catch = true
+				break
+		if not found_catch:
+			return {"ok": false}
+	var ranks = data.get("learned_skills", {})
+	if not (ranks is Dictionary or ranks is Array):
+		return {"ok": false}
+	if ranks is Dictionary:
+		for rank in ranks.values():
+			if rank is Dictionary:
+				if not _valid_numeric_fields(rank, ["rank", "current_rank"]):
+					return {"ok": false}
+			elif not (rank is bool or rank is int or rank is float):
+				return {"ok": false}
+	return {"ok": true, "data": data}
 
-	if error != OK:
-		print("Save file is broken")
-		return
+func _valid_numeric_fields(data: Dictionary, fields: Array) -> bool:
+	for field in fields:
+		if data.has(field) and (not (data[field] is int or data[field] is float) or not is_finite(float(data[field]))):
+			return false
+	return true
 
-	var save_data = json.data
-
-	if typeof(save_data) != TYPE_DICTIONARY:
-		print("Save data is not valid")
-		return
-
+func _apply_loaded_save(save_data: Dictionary) -> void:
 	var migrated_save := not (save_data as Dictionary).has("save_version")
 	save_data = _migrate_save_data(save_data as Dictionary)
 
+	# Old players already received their progression kit. Missing worn-out items
+	# must never be re-created as a side effect of loading or synchronizing level.
+	PlayerData.starter_spinning_kit_granted = bool(save_data.get("starter_spinning_kit_granted", true))
 	PlayerData.money = float(save_data.get("money", 0.0))
 	PlayerData.alpha_tester_bonus_claimed = bool(save_data.get("alpha_tester_bonus_claimed", false))
 	PlayerData.set_progression(
@@ -138,6 +296,11 @@ func load_game() -> void:
 		int(save_data.get("total_skill_points_earned", -1)),
 		save_data.get("skill_tree_points", {})
 	)
+	PlayerData.skill_availability_migration_done = bool(save_data.get("skill_availability_migration_done", false))
+	var refunded_skills := PlayerData.migrate_disabled_skill_ranks()
+	starter_tackle_granted = bool(save_data.get("starter_tackle_granted", true))
+	pending_catch_reward = (save_data.get("pending_catch_reward", {}) as Dictionary).duplicate(true)
+	PlayerData.player_name = str(save_data.get("player_name", PlayerData.player_name))
 	PlayerData.set_catch_stats_from_save(save_data)
 	var missing_avatar_state := not (save_data as Dictionary).has("selected_avatar_id")
 	if PlayerData.has_method("set_selected_avatar_id"):
@@ -157,7 +320,7 @@ func load_game() -> void:
 	PlayerData.set_fishing_depth(float(save_data.get("fishing_depth", PlayerData.fishing_depth)))
 	if PlayerData.has_method("set_spinning_retrieve_speed"):
 		PlayerData.set_spinning_retrieve_speed(float(save_data.get("spinning_retrieve_speed", PlayerData.get_spinning_retrieve_speed())))
-	PlayerData.set_owned_items(save_data.get("owned_items", []))
+	PlayerData.set_owned_items(save_data.get("owned_items", PlayerData.get_default_owned_items()))
 	var missing_survival_state := not (save_data as Dictionary).has("starter_survival_kit_granted") or not (save_data as Dictionary).has("equipped_clothing")
 	var migrated_survival_state := false
 	if PlayerData.has_method("migrate_survival_state"):
@@ -200,13 +363,12 @@ func load_game() -> void:
 	if InventoryManager.has_method("ensure_inventory_freshness_metadata"):
 		migrated_freshness = InventoryManager.ensure_inventory_freshness_metadata()
 	var removed_zero_value_fish := false
-	if InventoryManager.has_method("purge_zero_value_fish"):
-		removed_zero_value_fish = InventoryManager.purge_zero_value_fish() > 0
 
 	if BuildConfig.ENABLE_VERBOSE_LOGS:
 		print("Game loaded")
 	if should_save_after_time_load or migrated_freshness or migrated_save or removed_zero_value_fish or missing_recent_tackle_items or missing_ranked_skill_state or missing_level_rewards or missing_condition_state or repaired_condition_state or repaired_location or repaired_progression or missing_survival_state or migrated_survival_state or missing_avatar_state or applied_test_unlock_profile:
-		save_game()
+		_needs_save = true
+	_needs_save = _needs_save or refunded_skills > 0 or not bool(save_data.get("skill_availability_migration_done", false))
 
 func delete_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
@@ -218,6 +380,10 @@ func delete_save() -> void:
 		time_manager.call("initialize_new_game_time", false)
 
 func _apply_test_unlock_profile() -> bool:
+	if not BuildConfig.ENABLE_TEST_UNLOCK_PROFILE:
+		return false
+	if not BuildConfig.ENABLE_TEST_UNLOCK_PROFILE:
+		return false
 	var changed := false
 	if PlayerData.has_method("apply_test_unlock_profile"):
 		changed = bool(PlayerData.call(
@@ -269,9 +435,8 @@ func _get_fishing_manager() -> Node:
 	return get_node_or_null("/root/FishingManager")
 
 func is_intro_enabled() -> bool:
-	if not _intro_setting_loaded_from_disk:
-		intro_enabled = _read_intro_enabled_from_save(intro_enabled)
-		_intro_setting_loaded_from_disk = true
+	if not initialized:
+		load_game()
 	return intro_enabled
 
 func set_intro_enabled(enabled: bool) -> void:

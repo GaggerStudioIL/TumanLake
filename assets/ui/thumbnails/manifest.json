@@ -1,0 +1,572 @@
+[
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava10_big.png",
+		"source_bytes": 2139162,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava10_big.png",
+		"thumbnail_bytes": 106700,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava11_big.png",
+		"source_bytes": 1832804,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava11_big.png",
+		"thumbnail_bytes": 99236,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava12_big.png",
+		"source_bytes": 1533780,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava12_big.png",
+		"thumbnail_bytes": 86313,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava1_big.png",
+		"source_bytes": 1452502,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava1_big.png",
+		"thumbnail_bytes": 79265,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava2_big.png",
+		"source_bytes": 1743531,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava2_big.png",
+		"thumbnail_bytes": 93587,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava3_big.png",
+		"source_bytes": 1461454,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava3_big.png",
+		"thumbnail_bytes": 84370,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava4_big.png",
+		"source_bytes": 1649969,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava4_big.png",
+		"thumbnail_bytes": 88906,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava5_big.png",
+		"source_bytes": 1857497,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava5_big.png",
+		"thumbnail_bytes": 87668,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava6_big.png",
+		"source_bytes": 2071376,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava6_big.png",
+		"thumbnail_bytes": 113892,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava7_big.png",
+		"source_bytes": 1955272,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava7_big.png",
+		"thumbnail_bytes": 117149,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava8_big.png",
+		"source_bytes": 2052782,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava8_big.png",
+		"thumbnail_bytes": 116730,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/avatars/big/ava9_big.png",
+		"source_bytes": 2370772,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/avatars/big/ava9_big.png",
+		"thumbnail_bytes": 114552,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/baits/boilie_simple.png",
+		"source_bytes": 1477315,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/baits/boilie_simple.png",
+		"thumbnail_bytes": 66104,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/baits/frog_bait.png",
+		"source_bytes": 1183228,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/baits/frog_bait.png",
+		"thumbnail_bytes": 61358,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/baits/shrimp.png",
+		"source_bytes": 1010671,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/baits/shrimp.png",
+		"thumbnail_bytes": 55169,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/baits/snail.png",
+		"source_bytes": 969884,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/baits/snail.png",
+		"thumbnail_bytes": 46172,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/large_hook_4.png",
+		"source_bytes": 65982,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/large_hook_4.png",
+		"thumbnail_bytes": 22552,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/medium_hook_8.png",
+		"source_bytes": 67142,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/medium_hook_8.png",
+		"thumbnail_bytes": 22045,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_1.png",
+		"source_bytes": 71114,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_1.png",
+		"thumbnail_bytes": 20656,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_10.png",
+		"source_bytes": 73653,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_10.png",
+		"thumbnail_bytes": 22181,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_12.png",
+		"source_bytes": 67134,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_12.png",
+		"thumbnail_bytes": 20521,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_14.png",
+		"source_bytes": 58108,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_14.png",
+		"thumbnail_bytes": 18313,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_16.png",
+		"source_bytes": 50595,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_16.png",
+		"thumbnail_bytes": 16121,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_18.png",
+		"source_bytes": 44004,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_18.png",
+		"thumbnail_bytes": 14321,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_1_0.png",
+		"source_bytes": 72813,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_1_0.png",
+		"thumbnail_bytes": 20854,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_2.png",
+		"source_bytes": 68962,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_2.png",
+		"thumbnail_bytes": 19813,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_20.png",
+		"source_bytes": 38464,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_20.png",
+		"thumbnail_bytes": 12552,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_22.png",
+		"source_bytes": 29977,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_22.png",
+		"thumbnail_bytes": 10121,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_24.png",
+		"source_bytes": 23319,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_24.png",
+		"thumbnail_bytes": 8080,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_2_0.png",
+		"source_bytes": 70930,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_2_0.png",
+		"thumbnail_bytes": 20563,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_3_0.png",
+		"source_bytes": 74120,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_3_0.png",
+		"thumbnail_bytes": 21294,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_4.png",
+		"source_bytes": 68813,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_4.png",
+		"thumbnail_bytes": 19806,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_4_0.png",
+		"source_bytes": 75107,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_4_0.png",
+		"thumbnail_bytes": 21833,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_6.png",
+		"source_bytes": 70858,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_6.png",
+		"thumbnail_bytes": 20120,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/riverstart_basic_hook_8.png",
+		"source_bytes": 68105,
+		"source_height": 512,
+		"source_width": 512,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/riverstart_basic_hook_8.png",
+		"thumbnail_bytes": 18981,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/hooks/small_hook_12.png",
+		"source_bytes": 255076,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/hooks/small_hook_12.png",
+		"thumbnail_bytes": 14782,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/leaders/fluoro_leader_50cm_3kg.png",
+		"source_bytes": 259388,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/leaders/fluoro_leader_50cm_3kg.png",
+		"thumbnail_bytes": 16323,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/leaders/nylon_leader_10cm_0_5kg.png",
+		"source_bytes": 171817,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/leaders/nylon_leader_10cm_0_5kg.png",
+		"thumbnail_bytes": 11470,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/leaders/nylon_leader_15cm_1kg.png",
+		"source_bytes": 240427,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/leaders/nylon_leader_15cm_1kg.png",
+		"thumbnail_bytes": 15283,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/lines/mono_1_2kg.png",
+		"source_bytes": 1388034,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/lines/mono_1_2kg.png",
+		"thumbnail_bytes": 60038,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/rods/reinforced_pole_rod_6m.png",
+		"source_bytes": 419256,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/rods/reinforced_pole_rod_6m.png",
+		"thumbnail_bytes": 23035,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/rods/shore_pole_rod_5m.png",
+		"source_bytes": 196785,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/rods/shore_pole_rod_5m.png",
+		"thumbnail_bytes": 11669,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/rods/simple_pole_rod_4m.png",
+		"source_bytes": 192645,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/rods/simple_pole_rod_4m.png",
+		"thumbnail_bytes": 11416,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/shop/survival/clothing/basic_pants.png",
+		"source_bytes": 873455,
+		"source_height": 1254,
+		"source_width": 1254,
+		"thumbnail": "res://assets/ui/thumbnails/ui/shop/survival/clothing/basic_pants.png",
+		"thumbnail_bytes": 39851,
+		"width": 256
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/braided_leader_25cm_5kg.png",
+		"source_bytes": 165028,
+		"source_height": 555,
+		"source_width": 325,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/braided_leader_25cm_5kg.png",
+		"thumbnail_bytes": 41447,
+		"width": 150
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/braided_leader_30cm_8kg.png",
+		"source_bytes": 127702,
+		"source_height": 455,
+		"source_width": 325,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/braided_leader_30cm_8kg.png",
+		"thumbnail_bytes": 47176,
+		"width": 183
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/fluoro_leader_25cm_2kg.png",
+		"source_bytes": 142986,
+		"source_height": 527,
+		"source_width": 356,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/fluoro_leader_25cm_2kg.png",
+		"thumbnail_bytes": 42523,
+		"width": 173
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/fluoro_leader_30cm_3kg.png",
+		"source_bytes": 161390,
+		"source_height": 554,
+		"source_width": 340,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/fluoro_leader_30cm_3kg.png",
+		"thumbnail_bytes": 42767,
+		"width": 157
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/fluoro_leader_40cm_5kg.png",
+		"source_bytes": 114777,
+		"source_height": 449,
+		"source_width": 329,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/fluoro_leader_40cm_5kg.png",
+		"thumbnail_bytes": 45948,
+		"width": 188
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/nylon_leader_20cm_1kg.png",
+		"source_bytes": 174778,
+		"source_height": 552,
+		"source_width": 409,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/nylon_leader_20cm_1kg.png",
+		"thumbnail_bytes": 46895,
+		"width": 190
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/nylon_leader_25cm_2kg.png",
+		"source_bytes": 194898,
+		"source_height": 556,
+		"source_width": 423,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/nylon_leader_25cm_2kg.png",
+		"thumbnail_bytes": 50300,
+		"width": 195
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/nylon_leader_30cm_3kg.png",
+		"source_bytes": 218103,
+		"source_height": 559,
+		"source_width": 428,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/nylon_leader_30cm_3kg.png",
+		"thumbnail_bytes": 54162,
+		"width": 196
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/reinforced_leader_30cm_5kg.png",
+		"source_bytes": 181421,
+		"source_height": 565,
+		"source_width": 335,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/reinforced_leader_30cm_5kg.png",
+		"thumbnail_bytes": 43637,
+		"width": 152
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/reinforced_leader_40cm_12kg.png",
+		"source_bytes": 135634,
+		"source_height": 454,
+		"source_width": 328,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/reinforced_leader_40cm_12kg.png",
+		"thumbnail_bytes": 49586,
+		"width": 185
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/steel_leader_30cm_12kg.png",
+		"source_bytes": 129418,
+		"source_height": 455,
+		"source_width": 318,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/steel_leader_30cm_12kg.png",
+		"thumbnail_bytes": 47591,
+		"width": 179
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/leaders/steel_leader_40cm_20kg.png",
+		"source_bytes": 158212,
+		"source_height": 459,
+		"source_width": 324,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/leaders/steel_leader_40cm_20kg.png",
+		"thumbnail_bytes": 56442,
+		"width": 181
+	},
+	{
+		"height": 256,
+		"source": "res://assets/ui/tackle/rods/titan_hook_ultra_match_full.png",
+		"source_bytes": 256421,
+		"source_height": 1402,
+		"source_width": 1122,
+		"thumbnail": "res://assets/ui/thumbnails/ui/tackle/rods/titan_hook_ultra_match_full.png",
+		"thumbnail_bytes": 13149,
+		"width": 205
+	}
+]

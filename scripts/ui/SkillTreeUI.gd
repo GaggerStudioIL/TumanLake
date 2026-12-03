@@ -359,16 +359,16 @@ func _get_bonus_text(skill_database: Node, skill_id: String, rank: int) -> Strin
 		return "Текущий бонус: нет"
 	var effects: Dictionary = skill_database.call("get_skill_effects_for_rank", skill_id, rank)
 	if effects.is_empty():
-		return "Текущий бонус: подготовлен как модификатор"
+		return "Текущий бонус: нет"
 	var parts: Array = []
 	for effect_id in effects.keys():
 		var value := float(effects[effect_id])
-		if abs(value) >= 0.999 and str(effect_id).find("unlock") >= 0:
-			parts.append("%s: открыто" % str(effect_id))
-		elif abs(value) < 0.009:
-			parts.append("%s: %.3f" % [str(effect_id), value])
+		if str(effect_id) == "unlock_double_bait":
+			parts.append("Вторая наживка: доступна")
+		elif str(effect_id) in ["second_bait_slot", "float_master_bonus"] or is_zero_approx(value):
+			continue
 		else:
-			parts.append("%s: %+d%%" % [str(effect_id), roundi(value * 100.0)])
+			parts.append("%s: +%d%%" % [skill_database.get_effect_title(str(effect_id)), roundi(value * 100.0)])
 	return "Текущий бонус:\n%s" % "\n".join(parts)
 
 func _get_requirement_text(skill: Dictionary, check: Dictionary, cost: int, rank: int, max_rank: int) -> String:

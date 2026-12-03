@@ -9,7 +9,10 @@ func handle_keep(catch_data: Dictionary) -> Dictionary:
 		result["message"] = "Рыба в садке."
 		return result
 
-	PlayerData.register_catch_stats(catch_data)
+	if not SaveManager.resolve_catch_reward("keep"):
+		result["success"] = false
+		result["message"] = "Улов уже подтверждён."
+		return result
 	result["success"] = true
 	result["message"] = "Рыба в садке: %s\nНажми “Вытянуть”, чтобы закончить цикл." % str(catch_data.get("name", "-"))
 	return result
@@ -17,7 +20,7 @@ func handle_keep(catch_data: Dictionary) -> Dictionary:
 
 func handle_release(catch_data: Dictionary) -> Dictionary:
 	var result := _base_result(catch_data)
-	if not catch_data.is_empty() and InventoryManager.remove_fish(catch_data):
+	if not catch_data.is_empty() and SaveManager.resolve_catch_reward("release"):
 		result["success"] = true
 		result["message"] = "Рыба отпущена: %s\nXP за поимку сохранён. Нажми “Вытянуть”." % str(catch_data.get("name", "-"))
 		return result

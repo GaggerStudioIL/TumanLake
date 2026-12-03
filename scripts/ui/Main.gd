@@ -633,6 +633,13 @@ func _ready() -> void:
 	_first_run_hints_active = _should_show_first_run_hints()
 	if _first_run_hints_active:
 		call_deferred("_show_first_run_hint", "choose_spot")
+	call_deferred("_restore_saved_session")
+
+func _restore_saved_session() -> void:
+	if SaveManager.saving_blocked:
+		_show_toast(SaveManager.last_load_error, false)
+	elif not SaveManager.pending_catch_reward.is_empty():
+		_on_fish_caught(SaveManager.pending_catch_reward.duplicate(true), true)
 
 func _process(delta: float) -> void:
 	_update_fishing_presence(delta)
@@ -4395,6 +4402,8 @@ func _ensure_hud_icons() -> void:
 
 
 func _ensure_condition_hud() -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return
 	var parent: Node = ui_canvas_layer if ui_canvas_layer != null else self
 	if condition_hud_card == null:
 		condition_hud_card = Panel.new()
@@ -4541,6 +4550,12 @@ func _layout_condition_hud(screen_size: Vector2, ui_scale: float) -> void:
 
 
 func _refresh_condition_hud() -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		if condition_hud_group != null:
+			condition_hud_group.hide()
+		if condition_hud_card != null:
+			condition_hud_card.hide()
+		return
 	if condition_hud_group == null:
 		return
 	var condition_manager := get_node_or_null("/root/PlayerConditionManager")
@@ -7802,6 +7817,8 @@ func _on_player_condition_changed(_state: Dictionary) -> void:
 
 
 func _on_player_condition_warning(message: String, _warning_id: String) -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return
 	_show_toast(message, false)
 
 
@@ -8561,7 +8578,7 @@ func _block_level_up_reward_close_attempt() -> bool:
 	return true
 
 func _should_show_first_run_hints() -> bool:
-	return BuildConfig.IS_BETA_BUILD and PlayerData.total_fish_caught <= 0
+	return PlayerData.total_fish_caught <= 0
 
 func _show_first_run_hint(stage: String) -> void:
 	if not _first_run_hints_active:
@@ -10317,7 +10334,7 @@ func _on_reeling_started(catch_data: Dictionary, state: Dictionary) -> void:
 func _on_reeling_updated(state: Dictionary) -> void:
 	_update_reeling_ui(state)
 
-func _on_fish_caught(catch_data: Dictionary) -> void:
+func _on_fish_caught(catch_data: Dictionary, restored := false) -> void:
 	_call_audio_manager("play_catch_success")
 	_hide_float_bite_preview()
 	_clear_spinning_retrieve_tracking()
@@ -10326,7 +10343,7 @@ func _on_fish_caught(catch_data: Dictionary) -> void:
 	_fishing_ui_state = FishingUiState.CAUGHT
 	_pending_reward_catch = catch_data.duplicate(true)
 	var wait_for_final_visual := false
-	if fishing_presence_ui != null and fishing_presence_ui.has_method("play_final_catch_animation"):
+	if not restored and fishing_presence_ui != null and fishing_presence_ui.has_method("play_final_catch_animation"):
 		fishing_presence_ui.play_final_catch_animation()
 		wait_for_final_visual = fishing_presence_ui.has_signal("final_catch_visual_finished")
 	elif fishing_presence_ui != null and fishing_presence_ui.has_method("reset_after_landing"):

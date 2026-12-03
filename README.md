@@ -9,6 +9,8 @@
 Текущая версия: v0.1.0-beta.7
 Основной рабочий водоём: Озеро Агамим
 
+Текущие исправления к выпуску (после beta.7): выживание отключено, обычный старт без тестовых выдач, рабочие навыки маховой ловли, безопасные сохранения и миниатюры UI. Подробности и воспроизводимые проверки: [docs/RELEASE_READINESS_FIXES.md](docs/RELEASE_READINESS_FIXES.md). Новый APK для этих изменений пока не опубликован.
+
 В текущем beta scope:
 - рыбалка на Озере Агамим;
 - выбор точек ловли;
@@ -123,6 +125,7 @@ scripts/core/BuildConfig.gd
 - SPINNING_ENABLED
 - ENABLE_SPINNING_TEST_MODE
 - ENABLE_TEST_UNLOCK_PROFILE
+- ENABLE_SURVIVAL
 
 Перед beta-сборкой убедиться, что:
 - IS_BETA_BUILD = true
@@ -132,7 +135,8 @@ scripts/core/BuildConfig.gd
 - ENABLE_WATER_DEBUG_VISUALS = false
 - SPINNING_ENABLED = true
 - ENABLE_SPINNING_TEST_MODE = false
-- ENABLE_TEST_UNLOCK_PROFILE = true для текущего tester-билда beta.7
+- ENABLE_TEST_UNLOCK_PROFILE = false для обычной сборки; включать только явно для разработки
+- ENABLE_SURVIVAL = false
 
 ## Перед отправкой билда тестерам
 

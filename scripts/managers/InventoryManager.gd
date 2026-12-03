@@ -26,6 +26,9 @@ func add_fish(catch_data: Dictionary) -> bool:
 func remove_fish(catch_data: Dictionary) -> bool:
 	for i in range(inventory.size() - 1, -1, -1):
 		var item: Dictionary = inventory[i]
+		var instance_id := str(catch_data.get("catch_instance_id", ""))
+		if instance_id != "" and str(item.get("catch_instance_id", "")) != instance_id:
+			continue
 
 		if str(item.get("id", "")) != str(catch_data.get("id", "")):
 			continue

@@ -4045,6 +4045,7 @@ var claimed_level_rewards: Dictionary = {}
 var skill_points: int = 0
 var total_skill_points_earned: int = 0
 var learned_skills: Dictionary = {}
+var skill_availability_migration_done := false
 var player_name: String = "Рыбак"
 var selected_avatar_id: String = PlayerAvatarData.DEFAULT_AVATAR_ID
 var current_waterbody: String = "agamin_lake"
@@ -4059,6 +4060,7 @@ var current_tackle: Dictionary = get_default_tackle()
 var recent_tackle_items: Dictionary = get_default_recent_tackle_items()
 var equipped_clothing: Dictionary = get_default_equipped_clothing()
 var starter_survival_kit_granted := false
+var starter_spinning_kit_granted := false
 var health: float = 100.0
 var body_temperature: float = 36.6
 var hunger: float = 100.0
@@ -4077,6 +4079,8 @@ var rescue_kit_claims_total := 0
 var rescue_kit_last_claim_day := -1
 
 func ensure_condition_defaults() -> bool:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return false
 	var previous_health := float(health)
 	var previous_temperature := float(body_temperature)
 	var previous_hunger := float(hunger)
@@ -4143,6 +4147,8 @@ func get_survival_catalog_items(category_filter: String = "all") -> Array:
 	return items
 
 func get_survival_shop_items(shop_category: String) -> Array:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return []
 	var items: Array = []
 	for item in get_survival_catalog_items("all"):
 		if str(item.get("shop_category", "")) != shop_category:
@@ -4188,11 +4194,17 @@ func _make_owned_survival_item(item_id: String, quantity: int = 1) -> Dictionary
 	return _normalize_owned_item(item)
 
 func initialize_new_player_survival_state() -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return
 	equipped_clothing = get_default_equipped_clothing()
 	_grant_starter_survival_items(true)
 	starter_survival_kit_granted = true
 
 func migrate_survival_state(saved_equipped_clothing, saved_starter_kit_granted, had_starter_flag: bool) -> bool:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		set_equipped_clothing_from_save(saved_equipped_clothing)
+		starter_survival_kit_granted = bool(saved_starter_kit_granted)
+		return false
 	var changed := false
 	set_equipped_clothing_from_save(saved_equipped_clothing)
 
@@ -4274,6 +4286,8 @@ func is_clothing_item_equipped(item_id: String) -> bool:
 	return false
 
 func equip_clothing_item(item_id: String) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"success": false, "message": "Выживание отключено."}
 	var item := get_owned_item(item_id)
 	if item.is_empty() or str(item.get("category", "")) != "clothing":
 		return {"success": false, "message": "Этот предмет нельзя надеть."}
@@ -4288,6 +4302,8 @@ func equip_clothing_item(item_id: String) -> Dictionary:
 	}
 
 func unequip_clothing_item(item_id: String) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"success": false, "message": "Выживание отключено."}
 	for slot in equipped_clothing.keys():
 		if str(equipped_clothing.get(slot, "")) != item_id:
 			continue
@@ -4304,6 +4320,8 @@ func get_clothing_protection() -> Dictionary:
 		"warmth": 0.0,
 		"heat_penalty": 0.0
 	}
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return totals
 	for slot in equipped_clothing.keys():
 		var item_id := str(equipped_clothing.get(slot, ""))
 		if item_id == "":
@@ -4319,6 +4337,8 @@ func get_clothing_protection() -> Dictionary:
 	return totals
 
 func use_survival_item(item_id: String) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"success": false, "message": "Выживание отключено."}
 	var item := get_owned_item(item_id)
 	if item.is_empty():
 		return {"success": false, "message": "Предмет не найден."}
@@ -4391,6 +4411,8 @@ func set_condition_from_save(data) -> bool:
 	return ensure_condition_defaults()
 
 func restore_condition_beta_safe() -> void:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return
 	body_temperature = 36.6
 	health = maxf(float(health), 65.0)
 	hunger = maxf(float(hunger), 45.0)
@@ -4981,6 +5003,8 @@ func _is_spinning_progression_item(item: Dictionary) -> bool:
 	return bool(stats.get("requires_reel", item.get("requires_reel", false)))
 
 func _grant_starter_spinning_kit_if_needed() -> bool:
+	if starter_spinning_kit_granted:
+		return false
 	if not BuildConfig.SPINNING_ENABLED:
 		return false
 	if not is_feature_unlocked_for_player("spinning"):
@@ -4988,6 +5012,7 @@ func _grant_starter_spinning_kit_if_needed() -> bool:
 	if not _is_level_reward_claimed(8) and level <= 8:
 		return false
 
+	starter_spinning_kit_granted = true
 	var changed := false
 	for item_id in STARTER_REEL_TACKLE_ITEM_IDS:
 		if not get_owned_item(str(item_id)).is_empty():
@@ -5032,6 +5057,8 @@ func set_progression(saved_level: int, saved_xp: int) -> void:
 	refresh_waterbody_unlocks()
 
 func apply_test_unlock_profile(target_money: float = 4000.0, target_level: int = 30) -> bool:
+	if not BuildConfig.ENABLE_TEST_UNLOCK_PROFILE:
+		return false
 	var changed := false
 	var desired_level := clampi(int(target_level), 1, get_progression_max_beta_level())
 	if level < desired_level:
@@ -5233,6 +5260,8 @@ func get_skill_effects() -> Dictionary:
 	var skill_database := _get_skill_database()
 	if skill_database != null and skill_database.has_method("get_skill_effects_for_rank"):
 		for skill_id in learned_skills.keys():
+			if not skill_database.is_skill_available(str(skill_id)):
+				continue
 			var rank: int = max(int(learned_skills.get(skill_id, 0)), 0)
 			if rank <= 0:
 				continue
@@ -5287,8 +5316,8 @@ func set_skill_state(saved_skill_points: int, saved_learned_skills, saved_total_
 		total_skill_points_earned = max(saved_total_skill_points, spent + max(saved_skill_points, 0))
 		skill_points = max(saved_skill_points, 0)
 	else:
-		total_skill_points_earned = max(calculate_total_skill_points_for_level(level), spent)
-		skill_points = max(total_skill_points_earned - spent, 0)
+		skill_points = max(saved_skill_points, 0)
+		total_skill_points_earned = spent + skill_points
 	return
 
 	skill_points = max(saved_skill_points, 0)
@@ -5314,6 +5343,19 @@ func set_skill_state(saved_skill_points: int, saved_learned_skills, saved_total_
 
 func get_skill_ranks_save_data() -> Dictionary:
 	return learned_skills.duplicate(true)
+
+func migrate_disabled_skill_ranks() -> int:
+	if skill_availability_migration_done:
+		return 0
+	var refunded := 0
+	var skill_db := _get_skill_database()
+	for skill_id in learned_skills.keys():
+		if not skill_db.is_skill_available(str(skill_id)):
+			refunded += skill_db.get_spent_points_for_rank(str(skill_id), int(learned_skills[skill_id]))
+			learned_skills.erase(skill_id)
+	skill_points += refunded
+	skill_availability_migration_done = true
+	return refunded
 
 func get_skill_tree_points_save_data() -> Dictionary:
 	var result: Dictionary = {}
@@ -6570,6 +6612,9 @@ func get_default_owned_items() -> Array:
 func set_current_tackle(saved_tackle: Dictionary) -> void:
 	var default_tackle := get_default_tackle()
 	current_tackle = default_tackle.duplicate(true)
+	for slot in current_tackle.keys():
+		if _get_owned_item_quantity(str(current_tackle[slot].get("id", ""))) <= 0:
+			current_tackle[slot] = {}
 
 	for slot in TACKLE_SLOTS:
 		if not saved_tackle.has(slot):
@@ -6635,17 +6680,13 @@ func set_current_tackle(saved_tackle: Dictionary) -> void:
 			continue
 		current_tackle[slot] = merged_component
 
-	if current_tackle.get("float", {}).is_empty():
+	if current_tackle.get("float", {}).is_empty() and _get_owned_item_quantity(BASIC_FLOAT_ID) > 0:
 		current_tackle["float"] = _make_tackle_component(BASIC_FLOAT_ID)
-	if current_tackle.get("leader", {}).is_empty():
+	if current_tackle.get("leader", {}).is_empty() and _get_owned_item_quantity(BASIC_LEADER_ID) > 0:
 		current_tackle["leader"] = _make_tackle_component(BASIC_LEADER_ID)
 	_sync_tackle_slots_for_current_rod()
 
 func set_owned_items(saved_items: Array) -> void:
-	if saved_items.is_empty():
-		owned_items = get_default_owned_items()
-		return
-
 	owned_items = []
 
 	for item in saved_items:
@@ -6661,13 +6702,7 @@ func set_owned_items(saved_items: Array) -> void:
 
 		owned_items.append(normalized_item)
 
-	if owned_items.is_empty():
-		owned_items = get_default_owned_items()
-	else:
-		_ensure_default_float_owned()
-		_ensure_default_leader_owned()
-		_ensure_starter_reel_tackle_owned()
-		prune_broken_tackle_items()
+	prune_broken_tackle_items()
 
 func _ensure_default_float_owned() -> void:
 	if _has_owned_category("float"):
@@ -8163,7 +8198,7 @@ func get_tackle_stats() -> Dictionary:
 		hook = lure.duplicate(true)
 		bait = lure.duplicate(true)
 	var second_bait: Dictionary = _normalize_equipment_stats(current_tackle.get("bait_2", {}).duplicate(true), "bait", str(current_tackle.get("bait_2", {}).get("id", ""))) if _has_active_second_bait() and tackle_type_key != "spinning" else {}
-	var skill_effects := get_skill_effects()
+	var skill_effects: Dictionary = get_skill_effects() if tackle_type_key == DEFAULT_TACKLE_TYPE else {}
 	var hook_skill_bonus: float = max(float(skill_effects.get("hook_success_chance", 0.0)), 0.0)
 	var float_stability_skill_bonus: float = max(float(skill_effects.get("float_reeling_stability", 0.0)), 0.0)
 	var escape_skill_reduction: float = clamp(float(skill_effects.get("fish_escape_chance_reduction", 0.0)), 0.0, 0.85)
@@ -8187,7 +8222,7 @@ func get_tackle_stats() -> Dictionary:
 	var raw_rod_stiffness: float = float(rod.get("stiffness", rod.get("strength", 1.0)))
 	var rod_strength: float = raw_rod_stiffness * lerp(0.55, 1.0, rod_durability)
 	var raw_line_strength: float = float(line.get("max_load", line.get("max_load_kg", line.get("strength", 1.0))))
-	var line_strength_bonus: float = max(float(skill_effects.get("line_strength_bonus", 0.0)) + line_break_skill_reduction * 0.30, -0.95)
+	var line_strength_bonus: float = max(float(skill_effects.get("line_strength_bonus", 0.0)), -0.95)
 	var line_strength: float = raw_line_strength * line_condition * (1.0 + line_strength_bonus)
 	var line_visibility: float = float(line.get("visibility", line.get("visibility_penalty", 0.0)))
 	var has_leader := str(current_tackle.get("leader", {}).get("id", "")) != ""
@@ -8198,7 +8233,7 @@ func get_tackle_stats() -> Dictionary:
 	var leader_cautious_bite_bonus: float = float(leader.get("cautious_bite_bonus", 0.0)) if has_leader else 0.0
 	var leader_small_fish_penalty: float = float(leader.get("small_fish_penalty", 0.0)) if has_leader else 0.0
 	var leader_break_resistance: float = float(leader.get("break_resistance", 1.0)) * leader_condition if has_leader else 1.0
-	var leader_break_chance: float = float(leader.get("break_chance", 0.14)) / max(leader_condition, 0.1) if has_leader else 0.0
+	var leader_break_chance: float = float(leader.get("break_chance", 0.14)) * (1.0 - line_break_skill_reduction) / max(leader_condition, 0.1) if has_leader else 0.0
 	var leader_wear_rate: float = float(leader.get("wear_rate", 0.020)) if has_leader else 0.0
 	var leader_length_cm: int = int(leader.get("length_cm", 0)) if has_leader else 0
 	var leader_material: String = str(leader.get("material", leader.get("leader_type", ""))) if has_leader else ""
@@ -8215,7 +8250,7 @@ func get_tackle_stats() -> Dictionary:
 	var float_stability_rating: float = clamp(float(float_part.get("stability", 0.75)) + float_setup_comfort_rating * 0.08 + float_stability_skill_bonus, 0.0, 1.0)
 	var float_bite_visibility_rating: float = clamp(float(float_part.get("bite_visibility", 0.85)) + float_night_bonus_rating * 0.30, 0.0, 1.0)
 	var float_false_bite_resistance_rating: float = clamp(float(float_part.get("false_bite_resistance", 0.65)) + float_setup_comfort_rating * 0.10 + (0.05 if float_night_bonus_rating > 0.0 else 0.0), 0.0, 1.0)
-	var float_hook_timing_bonus: float = clamp(float(float_part.get("hook_timing_bonus", 0.0)), 0.0, 0.20)
+	var float_hook_timing_bonus: float = clamp(float(float_part.get("hook_timing_bonus", 0.0)) + hook_skill_bonus, 0.0, 0.20)
 	var float_long_range_accuracy_bonus: float = clamp(float(float_part.get("long_range_accuracy_bonus", 0.0)), 0.0, 0.20)
 	var float_heavy_bait_support_rating: float = clamp(float(float_part.get("heavy_bait_support", 0.55)), 0.0, 1.0)
 	var float_depth_match: float = _get_current_float_depth_match(float_part)
@@ -8236,7 +8271,7 @@ func get_tackle_stats() -> Dictionary:
 	var bait_tags: Array = _to_string_array(bait.get("bait_tags", []))
 	var target_fish_ids: Array = _to_string_array(bait.get("target_fish_ids", []))
 	var secondary_fish_ids: Array = _to_string_array(bait.get("secondary_fish_ids", []))
-	var fish_attraction: float = clamp(float(bait.get("fish_attraction", 0.0)) + cautious_fish_bite_bonus * 0.35, 0.0, 0.14)
+	var fish_attraction: float = clamp(float(bait.get("fish_attraction", 0.0)), 0.0, 0.14)
 	var fish_attraction_by_id: Dictionary = bait.get("fish_attraction_by_id", {}).duplicate(true) if typeof(bait.get("fish_attraction_by_id", {})) == TYPE_DICTIONARY else {}
 	var allowed_rarities: Array = bait.get("allowed_rarities", []).duplicate(true) if typeof(bait.get("allowed_rarities", [])) == TYPE_ARRAY else []
 	if not second_bait.is_empty():
@@ -8250,7 +8285,7 @@ func get_tackle_stats() -> Dictionary:
 		for fish_id in target_fish_ids:
 			secondary_fish_ids.erase(str(fish_id))
 		var second_base_attraction: float = clamp(float(second_bait.get("fish_attraction", 0.0)), 0.0, 0.08)
-		fish_attraction = clamp(max(fish_attraction, second_base_attraction) + min(fish_attraction, second_base_attraction) * 0.35 + 0.01 + double_bait_skill_bonus * 0.35, 0.0, 0.20)
+		fish_attraction = clamp(max(fish_attraction, second_base_attraction) + min(fish_attraction, second_base_attraction) * 0.35 + 0.01, 0.0, 0.20)
 		var second_attraction_by_id = second_bait.get("fish_attraction_by_id", {})
 		if typeof(second_attraction_by_id) == TYPE_DICTIONARY:
 			for fish_id in second_attraction_by_id.keys():

@@ -2,6 +2,7 @@
 extends RefCounted
 
 const InventoryStyle := preload("res://scripts/ui/components/InventoryHarborStyle.gd")
+const UIThumbnails := preload("res://scripts/ui/helpers/UIThumbnails.gd")
 
 var main
 var theme
@@ -935,7 +936,8 @@ func _layout_inventory_window_template_nodes() -> void:
 	_tab_row.position = Vector2.ZERO
 	var tab_gap := int(maxf(gap * 0.45, 3.0))
 	_tab_row.add_theme_constant_override("separation", tab_gap)
-	var tab_button_width: float = metrics.get("tab_button_width", 104.0)
+	var category_count := _get_inventory_category_button_pairs().size()
+	var tab_button_width := maxf((tab_size.x - float(tab_gap * (category_count - 1))) / float(category_count), 78.0)
 	var tab_button_height: float = metrics.get("tab_button_height", 36.0)
 	var tab_min_width := 0.0
 	for pair in _get_inventory_category_button_pairs():
@@ -1809,7 +1811,7 @@ func _update_inventory_footer() -> void:
 
 
 func _get_inventory_category_button_pairs() -> Array:
-	return [
+	var pairs: Array = [
 		[main.category_all_button, "all", "Все"],
 		[main.category_rods_button, "rod", "Удилища"],
 		[main.category_lines_button, "line", "Лески/пов."],
@@ -1821,6 +1823,13 @@ func _get_inventory_category_button_pairs() -> Array:
 		[main.category_fish_button, "fish", "Рыба"],
 		[main.category_misc_button, "misc", "Разное"]
 	]
+	var visible_pairs: Array = []
+	for pair in pairs:
+		var enabled: bool = BuildConfig.ENABLE_SURVIVAL or not (str(pair[1]) in ["food", "clothing"])
+		pair[0].visible = enabled
+		if enabled:
+			visible_pairs.append(pair)
+	return visible_pairs
 
 
 func _get_visible_inventory_items() -> Array:
@@ -1873,6 +1882,8 @@ func _should_show_keepnet_fish_in_inventory() -> bool:
 	return false
 
 func _should_show_inventory_item(item: Dictionary) -> bool:
+	if not BuildConfig.ENABLE_SURVIVAL and PlayerData.is_survival_inventory_item(item):
+		return false
 	var category := str(item.get("category", "misc"))
 	if ["bait", "consumable", "groundbait", "food", "drink"].has(category) and int(item.get("quantity", 0)) <= 0:
 		return false
@@ -2180,6 +2191,9 @@ func _get_placeholder_texture(category: String) -> Texture2D:
 
 
 func _load_texture_resource(path: String) -> Texture2D:
+	var thumbnail := UIThumbnails.get_texture(path)
+	if thumbnail != null:
+		return thumbnail
 	if ResourceLoader.exists(path):
 		var resource: Resource = load(path)
 		if resource is Texture2D:

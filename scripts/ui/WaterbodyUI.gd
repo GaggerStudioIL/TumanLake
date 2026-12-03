@@ -378,6 +378,10 @@ func _apply_fisher_home_button_style(button: Button, primary: bool) -> void:
 func _refresh_fisher_home_text() -> void:
 	if fisher_home_body_label == null:
 		return
+	if not BuildConfig.ENABLE_SURVIVAL:
+		fisher_home_body_label.text = "Дом рыбака"
+		fisher_home_rest_button.hide()
+		return
 	var state := {
 		"health": float(PlayerData.health),
 		"body_temperature": float(PlayerData.body_temperature),

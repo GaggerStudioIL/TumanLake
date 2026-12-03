@@ -7,7 +7,6 @@ const TITLE_FADE_DURATION := 1.4
 const INTRO_INPUT_ARM_DELAY := 0.35
 const FINAL_INPUT_ARM_DELAY := 0.35
 const IntroFxLayerScript := preload("res://scripts/intro/IntroFxLayer.gd")
-const LoadingScreenScript := preload("res://scripts/loading/LoadingScreen.gd")
 const LOADING_SCREEN_SCENE_PATH := "res://scenes/loading/LoadingScreen.tscn"
 
 @export var change_scene_on_finish := true
@@ -668,7 +667,9 @@ func _finish_intro() -> void:
 	_change_to_target_scene()
 
 func _change_to_target_scene() -> void:
-	LoadingScreenScript.request_scene_load(TARGET_SCENE_PATH)
+	# Resolve after the intro has loaded, avoiding a cyclic threaded preload.
+	var loading_screen_script = load("res://scripts/loading/LoadingScreen.gd")
+	loading_screen_script.request_scene_load(TARGET_SCENE_PATH)
 	get_tree().change_scene_to_file(LOADING_SCREEN_SCENE_PATH)
 
 func _set_intro_ambient(ambient_key: String) -> void:

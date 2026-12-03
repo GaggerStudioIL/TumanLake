@@ -345,6 +345,8 @@ func get_item_required_level(item_id: String, item_data: Dictionary = {}) -> int
 
 
 func get_survival_multiplier_for_level(player_level: int) -> Dictionary:
+	if not BuildConfig.ENABLE_SURVIVAL:
+		return {"hunger_loss_multiplier": 1.0, "temperature_impact_multiplier": 1.0, "condition_penalty_multiplier": 1.0}
 	var level: int = maxi(int(player_level), 1)
 	if level <= 3:
 		return {

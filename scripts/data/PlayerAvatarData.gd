@@ -1,5 +1,7 @@
 extends RefCounted
 
+const UIThumbnails := preload("res://scripts/ui/helpers/UIThumbnails.gd")
+
 const DEFAULT_AVATAR_ID := "ava1"
 
 const AVATARS := [
@@ -99,7 +101,10 @@ static func get_avatar(avatar_id: String) -> Dictionary:
 
 
 static func get_small_texture(avatar_id: String) -> Texture2D:
-	return _load_texture(str(get_avatar(avatar_id).get("small_path", "")))
+	return UIThumbnails.get_texture(str(get_avatar(avatar_id).get("small_path", "")))
+
+static func get_portrait_thumbnail(avatar_id: String) -> Texture2D:
+	return UIThumbnails.get_texture(str(get_avatar(avatar_id).get("big_path", "")))
 
 
 static func get_big_texture(avatar_id: String) -> Texture2D:

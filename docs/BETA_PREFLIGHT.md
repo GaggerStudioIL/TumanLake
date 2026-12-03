@@ -33,6 +33,8 @@ git log --oneline -5
 - [ ] `ENABLE_VERBOSE_LOGS = false`.
 - [ ] `SPINNING_ENABLED = true`.
 - [ ] `ENABLE_SPINNING_TEST_MODE = false`.
+- [ ] `ENABLE_TEST_UNLOCK_PROFILE = false` для обычного профиля.
+- [ ] `ENABLE_SURVIVAL = false`.
 
 Файл:
 
@@ -46,6 +48,8 @@ scripts/core/BuildConfig.gd
 - [ ] Игра запускается без `SCRIPT ERROR`.
 - [ ] Intro корректно запускается или пропускается.
 - [ ] Main-сцена загружается.
+- [ ] Регрессии из `tools/test_release.ps1` проходят на отдельном чистом профиле.
+- [ ] Старый прогресс переживает сворачивание в интро; резервная копия восстанавливается; окно улова возвращается после перезапуска.
 - [ ] Системное меню открывается.
 - [ ] Кнопка “Сообщить о баге” открывает инструкцию.
 

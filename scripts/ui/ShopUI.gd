@@ -2,6 +2,7 @@
 extends RefCounted
 
 const SpinningLureDatabaseScript := preload("res://scripts/data/SpinningLureDatabase.gd")
+const UIThumbnails := preload("res://scripts/ui/helpers/UIThumbnails.gd")
 
 var main
 var theme
@@ -1273,10 +1274,12 @@ func _update_shop_ui() -> void:
 	var hide_consumables := _is_beta_consumable_shop_hidden()
 	if hide_consumables and main._shop_category == SHOP_CATEGORY_CONSUMABLE:
 		main._shop_category = SHOP_CATEGORY_BAIT
-	main.shop_consumable_category_button.visible = true
+	if not BuildConfig.ENABLE_SURVIVAL and main._shop_category in [SHOP_CATEGORY_FOOD, SHOP_CATEGORY_CLOTHING]:
+		main._shop_category = SHOP_CATEGORY_BAIT
+	main.shop_consumable_category_button.visible = BuildConfig.ENABLE_SURVIVAL
 	main.shop_consumable_category_button.disabled = false
 	if main.shop_clothing_category_button != null:
-		main.shop_clothing_category_button.visible = true
+		main.shop_clothing_category_button.visible = BuildConfig.ENABLE_SURVIVAL
 		main.shop_clothing_category_button.disabled = false
 	if main.shop_lure_category_button != null:
 		main.shop_lure_category_button.visible = true
@@ -1322,6 +1325,23 @@ func _update_shop_ui() -> void:
 	_hide_shop_pager()
 	_rebuild_shop_cards()
 	_layout_shop_details_nodes()
+	if not BuildConfig.ENABLE_SURVIVAL:
+		_compact_enabled_category_tabs()
+
+func _compact_enabled_category_tabs() -> void:
+	var buttons := [main.shop_bait_category_button, main.shop_tackle_category_button,
+		main.shop_reel_category_button, main.shop_lure_category_button, main.shop_line_category_button,
+		main.shop_leader_category_button, main.shop_hook_category_button, main.shop_float_category_button]
+	var first: Button = main.shop_bait_category_button
+	var last: Button = main.shop_float_category_button
+	var left := first.position.x
+	var width := minf(last.position.x + last.size.x - left, main.shop_panel.size.x - left * 2.0)
+	var gap := 6.0
+	var tab_width := (width - gap * float(buttons.size() - 1)) / float(buttons.size())
+	for index in buttons.size():
+		var button: Button = buttons[index]
+		button.position.x = left + float(index) * (tab_width + gap)
+		button.size.x = tab_width
 
 
 func _apply_shop_category_tab_icon(button: Button, category: String, font_size: int = 11) -> void:
@@ -3363,6 +3383,9 @@ func _get_shop_card_texture(item: Dictionary) -> Texture2D:
 	return texture
 
 func _load_texture_resource(path: String) -> Texture2D:
+	var thumbnail := UIThumbnails.get_texture(path)
+	if thumbnail != null:
+		return thumbnail
 	if ResourceLoader.exists(path):
 		var resource: Resource = load(path)
 		if resource is Texture2D:
