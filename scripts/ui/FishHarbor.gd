@@ -164,14 +164,15 @@ func refresh() -> void:
 	section_title_label.visible = false
 	section_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if current_section == SECTION_CONTRACTS else ScrollContainer.SCROLL_MODE_AUTO
 	section_content.add_theme_constant_override("separation", 6 if current_section == SECTION_CONTRACTS else 9)
-	footer_panel.visible = current_section == SECTION_SALE
+	footer_panel.visible = false
 	if sidebar_panel != null:
-		sidebar_panel.visible = current_section != SECTION_SALE
+		sidebar_panel.visible = current_section in [SECTION_SALE, SECTION_CONTRACTS, SECTION_MARKET]
 
 	match current_section:
 		SECTION_SALE:
+			_ensure_sale_bulk_buyer_selection()
 			_build_sale_section()
-			_refresh_sale_footer()
+			_build_sale_sidebar()
 		SECTION_CONTRACTS:
 			_build_contracts_section()
 			_build_contracts_sidebar()
@@ -571,6 +572,8 @@ func _set_section(section_id: String) -> void:
 
 
 func _build_sale_section() -> void:
+	section_content.add_child(_create_sale_buyer_tabs())
+
 	var inventory: Array = _inventory_items()
 	if inventory.is_empty():
 		_add_empty_card(section_content, "Садок пуст", "Поймайте рыбу, и она появится здесь для продажи разным покупателям.")
@@ -594,30 +597,30 @@ func _create_sale_row(fish: Dictionary, fish_index: int) -> Panel:
 
 	var selected := bool(selected_fish.get(fish_index, false))
 	var card := Panel.new()
-	card.custom_minimum_size = Vector2(0.0, 122.0 if selected else 104.0)
+	card.custom_minimum_size = Vector2(0.0, 92.0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_apply_card(card)
 
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 12.0
-	row.offset_top = 10.0
-	row.offset_right = -12.0
-	row.offset_bottom = -10.0
-	row.add_theme_constant_override("separation", 10)
+	row.offset_left = 9.0
+	row.offset_top = 8.0
+	row.offset_right = -9.0
+	row.offset_bottom = -8.0
+	row.add_theme_constant_override("separation", 8)
 	card.add_child(row)
 
 	var selection_button := Button.new()
 	selection_button.toggle_mode = true
 	selection_button.button_pressed = selected
 	selection_button.text = "✓" if selected else ""
-	selection_button.custom_minimum_size = Vector2(38.0, 48.0)
+	selection_button.custom_minimum_size = Vector2(30.0, 62.0)
 	_apply_selection_toggle_style(selection_button, selected)
 	selection_button.toggled.connect(_on_sale_selection_button_toggled.bind(fish_index, selection_button))
 	row.add_child(selection_button)
 
 	var fish_slot := Panel.new()
-	fish_slot.custom_minimum_size = Vector2(76.0, 68.0)
+	fish_slot.custom_minimum_size = Vector2(112.0, 72.0)
 	_apply_card(fish_slot, _get_status_color(str(prepared.get("fish_status", "undersized"))))
 	row.add_child(fish_slot)
 
@@ -641,37 +644,36 @@ func _create_sale_row(fish: Dictionary, fish_index: int) -> Panel:
 		fish_slot.add_child(fallback)
 
 	var info := VBoxContainer.new()
-	info.custom_minimum_size = Vector2(150.0, 0.0)
+	info.custom_minimum_size = Vector2(158.0, 0.0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 3)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation", 2)
 	row.add_child(info)
 
-	var name_label := _make_label(str(prepared.get("name", "-")), 15, Color(0.96, 1.0, 0.94, 1.0))
+	var name_label := _make_label(str(prepared.get("name", "-")), 16, Color(1.0, 0.92, 0.30, 1.0))
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(name_label)
 
-	var details_label := _make_label("%s  |  %s" % [
+	var details_label := _make_label("%s  |  %s  |  %s" % [
 		UIFormatters.format_weight_kg(float(prepared.get("weight", 0.0))),
+		UIFormatters.format_money_amount(float(_get_nominal_sale_price(prepared))),
 		_get_status_title(str(prepared.get("fish_status", "undersized")))
-	], 12, _get_status_color(str(prepared.get("fish_status", "undersized"))))
+	], 12, Color(0.86, 0.96, 0.88, 0.98))
 	details_label.clip_text = true
+	details_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(details_label)
 
 	var rarity_label := _make_label(_get_rarity_title(str(prepared.get("rarityType", "common"))), 12, Color(0.68, 0.82, 0.78, 0.92))
 	rarity_label.clip_text = true
+	rarity_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(rarity_label)
-	if selected:
-		var price_hint := _make_label(_format_price_explanation(prepared, offer), 11, Color(0.72, 0.88, 0.82, 0.94))
-		price_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		price_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_child(price_hint)
 
 	var buyer_button := Button.new()
 	buyer_button.name = "BuyerChoice_%d" % fish_index
-	buyer_button.custom_minimum_size = Vector2(220.0, 68.0)
-	buyer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buyer_button.text = _get_buyer_button_text(prepared, buyer_id, best_buyer_id, offer)
+	buyer_button.custom_minimum_size = Vector2(170.0, 68.0)
+	buyer_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	buyer_button.text = _get_sale_row_buyer_text(prepared, buyer_id, best_buyer_id, offer)
 	buyer_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	buyer_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	buyer_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -680,23 +682,85 @@ func _create_sale_row(fish: Dictionary, fish_index: int) -> Panel:
 	row.add_child(buyer_button)
 
 	var price_box := VBoxContainer.new()
-	price_box.custom_minimum_size = Vector2(82.0, 0.0)
-	price_box.add_theme_constant_override("separation", 2)
+	price_box.custom_minimum_size = Vector2(58.0, 0.0)
+	price_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	price_box.add_theme_constant_override("separation", 1)
 	row.add_child(price_box)
 
-	var price_label := _make_label("", 15, Color(1.0, 0.84, 0.46, 1.0))
-	PriceLabelScript.set_price(price_label, float(offer.get("price", 0)))
-	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var price_label := _make_label(UIFormatters.format_money_amount(float(offer.get("price", 0))), 22, Color(0.96, 1.0, 0.94, 1.0))
+	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price_label.clip_text = true
+	price_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	price_box.add_child(price_label)
-	var multiplier_label := _make_label(UIFormatters.format_market_multiplier(float(offer.get("multiplier", 0.0))), 11, Color(0.76, 0.88, 0.84, 0.92))
-	multiplier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	price_box.add_child(multiplier_label)
-	if buyer_id == best_buyer_id and bool(offer.get("accepted", false)):
-		var best_badge := StatusBadgeScript.create_badge("Лучшее", "best")
-		best_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		price_box.add_child(best_badge)
+
+	var coin_texture := _get_harbor_texture(KEEPNET_MONEY_ICON_PATH)
+	if coin_texture != null:
+		var coin := TextureRect.new()
+		coin.custom_minimum_size = Vector2(32.0, 28.0)
+		coin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		coin.texture = coin_texture
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		price_box.add_child(coin)
 
 	return card
+
+
+func _create_sale_buyer_tabs() -> Panel:
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(0.0, 56.0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_card(card, Color(0.05, 0.62, 1.0, 0.86))
+
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_top = 6.0
+	row.offset_right = -8.0
+	row.offset_bottom = -6.0
+	row.add_theme_constant_override("separation", 5)
+	card.add_child(row)
+
+	for buyer_id_value in _get_primary_supplier_ids():
+		var buyer_id := str(buyer_id_value)
+		var unlocked := _is_buyer_unlocked(buyer_id)
+		var button := Button.new()
+		button.text = "%s\n%s" % [_get_supplier_short_tab_label(buyer_id, buyer_id), "✓" if unlocked else ""]
+		button.custom_minimum_size = Vector2(0.0, 42.0)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.disabled = not unlocked
+		_apply_sale_filter_tab_style(button, buyer_id == selected_bulk_buyer_id, button.disabled)
+		button.pressed.connect(_select_bulk_buyer.bind(buyer_id))
+		row.add_child(button)
+	return card
+
+
+func _get_sale_row_buyer_text(fish: Dictionary, buyer_id: String, best_buyer_id: String, offer: Dictionary) -> String:
+	var buyer_name := str(offer.get("supplier_name", offer.get("buyer_name", buyer_id)))
+	if not bool(offer.get("accepted", false)):
+		return "%s\n%s\nКонтракт: нет" % [
+			buyer_name,
+			_short_rejection_reason(str(offer.get("reason", "не принимает")))
+		]
+	var best_prefix := "Лучшее: " if buyer_id == best_buyer_id else ""
+	return "%s%s\n%s  %s\nКонтракт: нет" % [
+		best_prefix,
+		buyer_name,
+		UIFormatters.format_money_amount(float(offer.get("price", 0))),
+		UIFormatters.format_market_multiplier(float(offer.get("multiplier", 0.0)))
+	]
+
+
+func _get_nominal_sale_price(fish: Dictionary) -> int:
+	var raw_price := int(fish.get("price", 0))
+	if raw_price > 0:
+		return raw_price
+	var price_calculator: Node = get_node_or_null("/root/FishPriceCalculator")
+	if price_calculator != null and price_calculator.has_method("calculate_catch_base_price"):
+		return maxi(int(price_calculator.call("calculate_catch_base_price", fish, "local_market")), 1)
+	return 1
 
 
 func _get_buyer_button_text(fish: Dictionary, buyer_id: String, best_buyer_id: String, offer: Dictionary) -> String:
@@ -819,7 +883,10 @@ func _hide_buyer_popup() -> void:
 func _on_fish_selection_toggled(pressed: bool, fish_index: int) -> void:
 	_hide_buyer_popup()
 	selected_fish[fish_index] = pressed
-	_refresh_sale_footer()
+	if current_section == SECTION_SALE:
+		_refresh_sale_sidebar()
+	else:
+		_refresh_sale_footer()
 
 
 func _on_sale_selection_button_toggled(pressed: bool, fish_index: int, button: Button) -> void:
@@ -2408,6 +2475,92 @@ func _build_market_sidebar() -> void:
 	sidebar_content.add_child(_create_market_advice_sidebar_card(_get_market_items(8)))
 
 
+func _build_sale_sidebar() -> void:
+	sidebar_content.add_child(_create_keepnet_sidebar_card(true))
+	sidebar_content.add_child(_create_sale_actions_sidebar_card())
+
+
+func _refresh_sale_sidebar() -> void:
+	if sidebar_content == null:
+		return
+	_clear_children(sidebar_content)
+	_build_sale_sidebar()
+
+
+func _create_sale_actions_sidebar_card() -> Panel:
+	var summary := _get_selected_sale_summary()
+	var sell_all_summary := _get_sell_all_selected_buyer_summary()
+	var selected_count := int(summary.get("selected_count", summary.get("count", 0)))
+	var selected_price := int(summary.get("price", 0))
+	var sell_all_count := int(sell_all_summary.get("count", 0))
+
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(0.0, 122.0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.clip_contents = true
+	_apply_card(card, Color(0.54, 0.90, 1.0, 0.96))
+
+	var portrait_texture := _get_harbor_texture(ADVICE_FISHERMAN_PATH)
+	if portrait_texture != null:
+		var portrait := TextureRect.new()
+		portrait.texture = portrait_texture
+		portrait.position = Vector2(4.0, 38.0)
+		portrait.size = Vector2(62.0, 80.0)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		card.add_child(portrait)
+
+	var title := _make_label("Что продаём?", 12, Color(1.0, 0.92, 0.58, 1.0))
+	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	title.offset_left = 68.0
+	title.offset_top = 5.0
+	title.offset_right = -8.0
+	title.offset_bottom = 22.0
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	card.add_child(title)
+
+	var button_box := VBoxContainer.new()
+	button_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	button_box.offset_left = 72.0
+	button_box.offset_top = 25.0
+	button_box.offset_right = -8.0
+	button_box.offset_bottom = -6.0
+	button_box.add_theme_constant_override("separation", 4)
+	card.add_child(button_box)
+
+	var sell_all_button := Button.new()
+	sell_all_button.text = "ВСЁ %d" % sell_all_count
+	sell_all_button.custom_minimum_size = Vector2(0.0, 31.0)
+	sell_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_all_button.disabled = sell_all_count <= 0 or selected_bulk_buyer_id.is_empty()
+	sell_all_button.icon = _get_harbor_texture(KEEPNET_MONEY_ICON_PATH)
+	sell_all_button.expand_icon = false
+	_apply_sale_action_button_style(sell_all_button, true)
+	sell_all_button.pressed.connect(_on_sell_all_pressed)
+	button_box.add_child(sell_all_button)
+
+	var sell_selected_button := Button.new()
+	sell_selected_button.text = "выбранное"
+	sell_selected_button.custom_minimum_size = Vector2(0.0, 25.0)
+	sell_selected_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_selected_button.disabled = selected_count <= 0 or selected_price <= 0
+	_apply_sale_action_button_style(sell_selected_button, false)
+	sell_selected_button.pressed.connect(_on_sell_selected_pressed)
+	button_box.add_child(sell_selected_button)
+
+	var contracts_button := Button.new()
+	contracts_button.text = "по контракту"
+	contracts_button.custom_minimum_size = Vector2(0.0, 25.0)
+	contracts_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_sale_action_button_style(contracts_button, false)
+	contracts_button.pressed.connect(_set_section.bind(SECTION_CONTRACTS))
+	button_box.add_child(contracts_button)
+
+	return card
+
+
 func _create_market_advice_sidebar_card(items: Array) -> Panel:
 	var card := Panel.new()
 	card.custom_minimum_size = Vector2(0.0, 174.0)
@@ -2468,10 +2621,10 @@ func _build_contracts_sidebar() -> void:
 	sidebar_content.add_child(_create_advice_sidebar_card())
 
 
-func _create_keepnet_sidebar_card() -> Panel:
+func _create_keepnet_sidebar_card(compact: bool = false) -> Panel:
 	var summary := _get_keepnet_sidebar_summary()
 	var card := Panel.new()
-	card.custom_minimum_size = Vector2(0.0, 190.0)
+	card.custom_minimum_size = Vector2(0.0, 160.0 if compact else 190.0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.clip_contents = true
 	_apply_card(card, Color(0.54, 0.90, 1.0, 0.96))
@@ -2481,7 +2634,7 @@ func _create_keepnet_sidebar_card() -> Panel:
 		var basket := TextureRect.new()
 		basket.set_anchors_preset(Control.PRESET_FULL_RECT)
 		basket.offset_left = 6.0
-		basket.offset_top = 64.0
+		basket.offset_top = 56.0 if compact else 64.0
 		basket.offset_right = -6.0
 		basket.offset_bottom = -2.0
 		basket.texture = basket_texture
@@ -2493,20 +2646,20 @@ func _create_keepnet_sidebar_card() -> Panel:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 12.0
-	box.offset_top = 8.0
+	box.offset_top = 6.0 if compact else 8.0
 	box.offset_right = -12.0
-	box.offset_bottom = -8.0
-	box.add_theme_constant_override("separation", 4)
+	box.offset_bottom = -6.0 if compact else -8.0
+	box.add_theme_constant_override("separation", 2 if compact else 4)
 	card.add_child(box)
 
 	var stats := HBoxContainer.new()
-	stats.custom_minimum_size = Vector2(0.0, 62.0)
+	stats.custom_minimum_size = Vector2(0.0, 52.0 if compact else 62.0)
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats.add_theme_constant_override("separation", 6)
+	stats.add_theme_constant_override("separation", 4 if compact else 6)
 	box.add_child(stats)
-	stats.add_child(_create_keepnet_stat(KEEPNET_FISH_ICON_PATH, "Рыб", str(int(summary.get("count", 0)))))
-	stats.add_child(_create_keepnet_stat(KEEPNET_WEIGHT_ICON_PATH, "Вес", "%.1f" % float(summary.get("weight", 0.0))))
-	stats.add_child(_create_keepnet_stat(KEEPNET_MONEY_ICON_PATH, "Сумма", str(int(summary.get("price", 0)))))
+	stats.add_child(_create_keepnet_stat(KEEPNET_FISH_ICON_PATH, "Рыб", str(int(summary.get("count", 0))), compact))
+	stats.add_child(_create_keepnet_stat(KEEPNET_WEIGHT_ICON_PATH, "Вес", "%.1f" % float(summary.get("weight", 0.0)), compact))
+	stats.add_child(_create_keepnet_stat(KEEPNET_MONEY_ICON_PATH, "Сумма", str(int(summary.get("price", 0))), compact))
 
 	var separator := ColorRect.new()
 	separator.custom_minimum_size = Vector2(0.0, 1.0)
@@ -2517,24 +2670,24 @@ func _create_keepnet_sidebar_card() -> Panel:
 	details.add_theme_constant_override("separation", 0)
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(details)
-	details.add_child(_create_keepnet_detail_row("Мелких", int(summary.get("small", 0))))
-	details.add_child(_create_keepnet_detail_row("Средних", int(summary.get("medium", 0))))
-	details.add_child(_create_keepnet_detail_row("Крупных", int(summary.get("large", 0))))
+	details.add_child(_create_keepnet_detail_row("Мелких", int(summary.get("small", 0)), compact))
+	details.add_child(_create_keepnet_detail_row("Средних", int(summary.get("medium", 0)), compact))
+	details.add_child(_create_keepnet_detail_row("Крупных", int(summary.get("large", 0)), compact))
 
 	var separator_extra := ColorRect.new()
 	separator_extra.custom_minimum_size = Vector2(0.0, 1.0)
 	separator_extra.color = Color(0.78, 0.94, 0.96, 0.42)
 	details.add_child(separator_extra)
 
-	details.add_child(_create_keepnet_detail_row("Обычных", int(summary.get("common", 0))))
-	details.add_child(_create_keepnet_detail_row("Ценных", int(summary.get("valuable", 0))))
-	details.add_child(_create_keepnet_detail_row("Редких", int(summary.get("rare", 0))))
-	details.add_child(_create_keepnet_detail_row("Уникальных", int(summary.get("unique", 0))))
-	details.add_child(_create_keepnet_detail_row("Волшебных", int(summary.get("magic", 0))))
+	details.add_child(_create_keepnet_detail_row("Обычных", int(summary.get("common", 0)), compact))
+	details.add_child(_create_keepnet_detail_row("Ценных", int(summary.get("valuable", 0)), compact))
+	details.add_child(_create_keepnet_detail_row("Редких", int(summary.get("rare", 0)), compact))
+	details.add_child(_create_keepnet_detail_row("Уникальных", int(summary.get("unique", 0)), compact))
+	details.add_child(_create_keepnet_detail_row("Волшебных", int(summary.get("magic", 0)), compact))
 	return card
 
 
-func _create_keepnet_stat(icon_path: String, title: String, value: String) -> VBoxContainer:
+func _create_keepnet_stat(icon_path: String, title: String, value: String, compact: bool = false) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2543,18 +2696,18 @@ func _create_keepnet_stat(icon_path: String, title: String, value: String) -> VB
 	var icon_texture := _get_harbor_texture(icon_path)
 	if icon_texture != null:
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(34.0, 30.0)
+		icon.custom_minimum_size = Vector2(28.0, 24.0) if compact else Vector2(34.0, 30.0)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon.texture = icon_texture
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		box.add_child(icon)
 
-	var title_label := _make_label(title, 10, Color(0.78, 0.90, 0.88, 0.96))
+	var title_label := _make_label(title, 9 if compact else 10, Color(0.78, 0.90, 0.88, 0.96))
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title_label)
 
-	var value_label := _make_label(value, 15, Color(0.96, 1.0, 0.94, 1.0))
+	var value_label := _make_label(value, 13 if compact else 15, Color(0.96, 1.0, 0.94, 1.0))
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value_label.clip_text = true
 	value_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2562,19 +2715,19 @@ func _create_keepnet_stat(icon_path: String, title: String, value: String) -> VB
 	return box
 
 
-func _create_keepnet_detail_row(title: String, value: int) -> HBoxContainer:
+func _create_keepnet_detail_row(title: String, value: int, compact: bool = false) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(0.0, 11.0)
+	row.custom_minimum_size = Vector2(0.0, 9.0 if compact else 11.0)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 4)
 
-	var title_label := _make_label(title, 9, Color(0.90, 0.96, 0.92, 0.96))
+	var title_label := _make_label(title, 8 if compact else 9, Color(0.90, 0.96, 0.92, 0.96))
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.clip_text = true
 	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(title_label)
 
-	var value_label := _make_label(str(value), 9, Color(0.96, 1.0, 0.94, 1.0))
+	var value_label := _make_label(str(value), 8 if compact else 9, Color(0.96, 1.0, 0.94, 1.0))
 	value_label.custom_minimum_size = Vector2(24.0, 0.0)
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value_label)
@@ -2891,6 +3044,7 @@ func _sanitize_selection() -> void:
 	if not _is_main_section_available(current_section):
 		current_section = SECTION_SALE
 	_ensure_contract_supplier_selection()
+	_ensure_sale_bulk_buyer_selection()
 	var inventory: Array = _inventory_items()
 	for key in selected_fish.keys():
 		var index := int(key)
@@ -2903,6 +3057,21 @@ func _sanitize_selection() -> void:
 		var buyer_id := str(selected_buyers.get(i, ""))
 		if buyer_id.is_empty() or not bool(_get_offer(prepared, buyer_id).get("accepted", false)):
 			selected_buyers[i] = _get_best_buyer(prepared)
+
+
+func _ensure_sale_bulk_buyer_selection() -> void:
+	var supplier_ids := _get_primary_supplier_ids()
+	if supplier_ids.is_empty():
+		selected_bulk_buyer_id = "local_market"
+		return
+	if not selected_bulk_buyer_id.is_empty() and supplier_ids.has(selected_bulk_buyer_id) and _is_buyer_unlocked(selected_bulk_buyer_id):
+		return
+	for buyer_id_value in supplier_ids:
+		var buyer_id := str(buyer_id_value)
+		if _is_buyer_unlocked(buyer_id):
+			selected_bulk_buyer_id = buyer_id
+			return
+	selected_bulk_buyer_id = str(supplier_ids[0])
 
 
 func _prepare_fish(fish: Dictionary) -> Dictionary:
@@ -3792,6 +3961,34 @@ func _apply_button(button: BaseButton, active: bool) -> void:
 	_disable_menu_focus(button)
 	button.add_theme_font_size_override("font_size", 13)
 	button.add_theme_color_override("font_color", Color(0.94, 1.0, 0.92, 1.0))
+
+
+func _apply_sale_filter_tab_style(button: Button, active: bool, locked: bool) -> void:
+	_disable_menu_focus(button)
+	var accent := Color(0.16, 0.78, 1.0, 1.0) if active else Color(0.62, 0.76, 0.72, 0.84)
+	if locked:
+		accent = Color(0.42, 0.48, 0.46, 0.72)
+	var normal_bg := Color(0.016, 0.038, 0.040, 0.82) if active else Color.TRANSPARENT
+	button.add_theme_stylebox_override("normal", _make_style(normal_bg, Color(accent.r, accent.g, accent.b, 0.36 if active else 0.0), 7, 1 if active else 0, Color.TRANSPARENT))
+	button.add_theme_stylebox_override("hover", _make_style(Color(0.028, 0.064, 0.066, 0.76), Color(accent.r, accent.g, accent.b, 0.42), 7, 2, Color.TRANSPARENT))
+	button.add_theme_stylebox_override("pressed", _make_style(Color(0.020, 0.090, 0.100, 0.90), Color(accent.r, accent.g, accent.b, 0.58), 7, 1, Color.TRANSPARENT))
+	button.add_theme_stylebox_override("disabled", _make_style(Color.TRANSPARENT, Color.TRANSPARENT, 7, 0, Color.TRANSPARENT))
+	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_color_override("font_color", accent if active else Color(0.88, 0.94, 0.90, 0.98))
+	button.add_theme_color_override("font_disabled_color", Color(0.48, 0.56, 0.54, 0.82))
+
+
+func _apply_sale_action_button_style(button: Button, active: bool) -> void:
+	_disable_menu_focus(button)
+	var bg := Color(0.24, 0.62, 0.18, 0.96) if active else Color(0.020, 0.036, 0.038, 0.82)
+	var border := Color(0.62, 1.0, 0.46, 0.48) if active else Color(0.58, 0.86, 0.80, 0.28)
+	button.add_theme_stylebox_override("normal", _make_style(bg, border, 8, 3 if active else 1, Color(0.0, 0.0, 0.0, 0.18)))
+	button.add_theme_stylebox_override("hover", _make_style(Color(bg.r + 0.04, bg.g + 0.06, bg.b + 0.04, minf(bg.a + 0.02, 1.0)), Color(border.r, border.g, border.b, 0.64), 8, 4, Color(border.r, border.g, border.b, 0.10)))
+	button.add_theme_stylebox_override("pressed", _make_style(Color(0.10, 0.34, 0.22, 0.98), Color(border.r, border.g, border.b, 0.72), 8, 1, Color.TRANSPARENT))
+	button.add_theme_stylebox_override("disabled", _make_style(Color(0.018, 0.030, 0.032, 0.52), Color(0.42, 0.52, 0.48, 0.18), 8, 0, Color.TRANSPARENT))
+	button.add_theme_font_size_override("font_size", 13 if active else 11)
+	button.add_theme_color_override("font_color", Color(0.95, 1.0, 0.92, 1.0))
+	button.add_theme_color_override("font_disabled_color", Color(0.48, 0.56, 0.54, 0.86))
 
 
 func _apply_buyer_button_style(button: Button, best: bool) -> void:

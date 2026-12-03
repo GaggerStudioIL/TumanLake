@@ -86,8 +86,10 @@ const CAST_CHARGE_TIME := 1.5
 const CURRENT_TACKLE_LONG_PRESS_MSEC := 560
 const FLOAT_BITE_PREVIEW_ENABLED := true
 const FLOAT_IDLE_PREVIEW_WAITING_ENABLED := true
-const FLOAT_IDLE_PREVIEW_DELAY_SECONDS := 0.55
+const FLOAT_IDLE_PREVIEW_DELAY_SECONDS := 0.12
 const WAITING_FOR_BITE_UI_FINISH_ENABLED := false
+const CAST_RELEASE_ACTION_GUARD_MSEC := 90
+const FISH_BUTTON_ACTION_GUARD_MSEC := 90
 const MIN_CAST_POWER := 0.05
 const MAX_CAST_POWER := 1.0
 const MIN_SHORE_DEPTH := 0.16
@@ -5749,7 +5751,7 @@ func _release_cast_charge() -> void:
 	var cast_power: float = clamp(hold_time / CAST_CHARGE_TIME, MIN_CAST_POWER, MAX_CAST_POWER)
 	_cancel_cast_charge()
 	_reset_primary_action_press_state()
-	_cast_release_action_guard_msec = Time.get_ticks_msec() + 220
+	_cast_release_action_guard_msec = Time.get_ticks_msec() + CAST_RELEASE_ACTION_GUARD_MSEC
 	_on_fish_button_pressed(cast_power, hold_time)
 
 
@@ -5927,7 +5929,7 @@ func _trigger_fish_button_action(from_pointer_event: bool = false) -> void:
 	var now := Time.get_ticks_msec()
 	if now < _cast_release_action_guard_msec:
 		return
-	if now - _fish_button_action_guard_msec < 120:
+	if now - _fish_button_action_guard_msec < FISH_BUTTON_ACTION_GUARD_MSEC:
 		return
 
 	_fish_button_action_guard_msec = now
@@ -9979,7 +9981,6 @@ func _on_cast_visual_finished() -> void:
 	is_cast_animating = false
 	if _pending_cast_spot_id != "" and _pending_cast_valid:
 		_fishing_ui_state = FishingUiState.WAITING
-	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 
@@ -10014,7 +10015,6 @@ func _on_cast_visual_finished() -> void:
 
 	_fishing_ui_state = FishingUiState.WAITING
 	result_label.text = "Туман сгущается. Ждем клев..."
-	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 	FishingManager.start_fishing(spot_id, cast_depth_context)
@@ -10050,11 +10050,10 @@ func _on_waiting_for_bite_started() -> void:
 	_presence_caught_timer = 0.0
 	_fishing_ui_state = FishingUiState.WAITING
 	_schedule_float_idle_preview_after_waiting()
-	call_deferred("_refresh_waiting_action_controls_after_start")
+	_refresh_waiting_action_controls_after_start()
 	call_deferred("_finish_waiting_for_bite_started_ui")
 
 func _refresh_waiting_action_controls_after_start() -> void:
-	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 	if _fishing_ui_state != FishingUiState.WAITING or not bool(FishingManager.get("is_fishing")):

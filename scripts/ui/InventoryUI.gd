@@ -1,7 +1,7 @@
 # Handles the inventory window: categories, item list, and item details.
 extends RefCounted
 
-const TumanLakeUIKitScript := preload("res://scripts/ui/components/TumanLakeUIKit.gd")
+const InventoryStyle := preload("res://scripts/ui/components/InventoryHarborStyle.gd")
 
 var main
 var theme
@@ -64,6 +64,11 @@ var _details_body_scroll: ScrollContainer
 var _details_body_label: RichTextLabel
 var _details_action_row: HBoxContainer
 var _window_panel: Panel
+var _background: TextureRect
+var _background_dim: ColorRect
+var _outer_frame: Panel
+var _header_icon: TextureRect
+var _header_summary: Label
 var _tab_scroll: ScrollContainer
 var _tab_row: HBoxContainer
 var _toolbar_panel: Control
@@ -142,13 +147,47 @@ func _ensure_inventory_window_template_nodes() -> void:
 	main.inventory_panel.color = Color.TRANSPARENT
 	main.inventory_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 
+	if _background == null or not is_instance_valid(_background):
+		_background = TextureRect.new()
+		_background.name = "InventoryBackground"
+		_background.texture = preload("res://assets/ui/backgrounds/fish_harbor.png")
+		_background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		main.inventory_panel.add_child(_background)
+		_background_dim = ColorRect.new()
+		_background_dim.name = "InventoryBackgroundDim"
+		_background_dim.color = Color(0.0, 0.0, 0.0, 0.56)
+		_background_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		main.inventory_panel.add_child(_background_dim)
+
 	if _window_panel == null or not is_instance_valid(_window_panel):
 		_window_panel = Panel.new()
-		_window_panel.name = "InventoryUIKitWindow"
+		_window_panel.name = "InventoryHarborWindow"
 		_window_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		_window_panel.clip_contents = true
 		main.inventory_panel.add_child(_window_panel)
-	TumanLakeUIKitScript.apply_window(_window_panel)
+	InventoryStyle.apply_window(_window_panel)
+
+	if _outer_frame == null or not is_instance_valid(_outer_frame):
+		_outer_frame = Panel.new()
+		_outer_frame.name = "InventoryOuterFrame"
+		_outer_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_window_panel.add_child(_outer_frame)
+		InventoryStyle.apply_outer_frame(_outer_frame)
+		_header_icon = TextureRect.new()
+		_header_icon.name = "InventoryHeaderIcon"
+		_header_icon.texture = preload("res://assets/ui/icons/side_menu/optimized/inventory.png")
+		_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_header_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_window_panel.add_child(_header_icon)
+		_header_summary = Label.new()
+		_header_summary.name = "InventoryHeaderSummary"
+		_header_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_header_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_header_summary.add_theme_color_override("font_color", InventoryStyle.TEXT_SECONDARY)
+		_window_panel.add_child(_header_summary)
 
 	_move_control_to_parent(main.inventory_title_label, _window_panel)
 	_move_control_to_parent(main.inventory_close_button, _window_panel)
@@ -156,16 +195,16 @@ func _ensure_inventory_window_template_nodes() -> void:
 	main.inventory_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main.inventory_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	main.inventory_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	main.inventory_title_label.add_theme_color_override("font_color", TumanLakeUIKitScript.TEXT_PRIMARY)
-	main.inventory_title_label.add_theme_font_size_override("font_size", 24)
+	main.inventory_title_label.add_theme_color_override("font_color", InventoryStyle.TEXT_PRIMARY)
+	main.inventory_title_label.add_theme_font_size_override("font_size", 28)
 	main.inventory_close_button.focus_mode = Control.FOCUS_NONE
 	main.inventory_close_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	TumanLakeUIKitScript.apply_close_button(main.inventory_close_button)
+	InventoryStyle.apply_close_button(main.inventory_close_button)
 
 	if _tab_scroll == null or not is_instance_valid(_tab_scroll):
 		_tab_scroll = ScrollContainer.new()
 		_tab_scroll.name = "InventoryTabScroll"
-		_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		_tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_tab_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 		_tab_scroll.clip_contents = true
@@ -196,7 +235,7 @@ func _ensure_inventory_window_template_nodes() -> void:
 		_toolbar_panel.name = "InventoryToolbar"
 		_toolbar_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		_window_panel.add_child(_toolbar_panel)
-	TumanLakeUIKitScript.apply_panel(_toolbar_panel as Panel, "filter_sort_panel", Vector4(20.0, 20.0, 20.0, 20.0))
+	InventoryStyle.apply_panel(_toolbar_panel as Panel, "filter_sort_panel", Vector4(20.0, 20.0, 20.0, 20.0))
 	if _filter_row == null or not is_instance_valid(_filter_row) or _filter_row.get_parent() != _toolbar_panel:
 		if _filter_row != null and is_instance_valid(_filter_row) and _filter_row.get_parent() != null:
 			_filter_row.get_parent().remove_child(_filter_row)
@@ -229,7 +268,7 @@ func _ensure_inventory_window_template_nodes() -> void:
 		_sort_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_toolbar_panel.add_child(_sort_label)
 	_move_control_to_parent(_sort_label, _toolbar_panel)
-	_sort_label.add_theme_color_override("font_color", TumanLakeUIKitScript.TEXT_SECONDARY)
+	_sort_label.add_theme_color_override("font_color", InventoryStyle.TEXT_SECONDARY)
 
 	if _sort_option == null or not is_instance_valid(_sort_option):
 		_sort_option = OptionButton.new()
@@ -240,7 +279,7 @@ func _ensure_inventory_window_template_nodes() -> void:
 		_toolbar_panel.add_child(_sort_option)
 	_move_control_to_parent(_sort_option, _toolbar_panel)
 	_rebuild_sort_options()
-	TumanLakeUIKitScript.apply_sort_option(_sort_option)
+	InventoryStyle.apply_sort_option(_sort_option)
 
 	if _grid_area == null or not is_instance_valid(_grid_area):
 		_grid_area = Panel.new()
@@ -248,14 +287,14 @@ func _ensure_inventory_window_template_nodes() -> void:
 		_grid_area.mouse_filter = Control.MOUSE_FILTER_STOP
 		_grid_area.clip_contents = true
 		_window_panel.add_child(_grid_area)
-	TumanLakeUIKitScript.apply_panel(_grid_area, "content_panel_wide", Vector4(24.0, 24.0, 24.0, 24.0))
+	InventoryStyle.apply_panel(_grid_area, "content_panel_wide", Vector4(24.0, 24.0, 24.0, 24.0))
 
 	if _footer_panel == null or not is_instance_valid(_footer_panel):
 		_footer_panel = Panel.new()
 		_footer_panel.name = "InventoryFooterPanel"
 		_footer_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		_window_panel.add_child(_footer_panel)
-	TumanLakeUIKitScript.apply_panel(_footer_panel, "filter_sort_panel", Vector4(20.0, 20.0, 20.0, 20.0))
+	_footer_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	if _footer_margin == null or not is_instance_valid(_footer_margin):
 		_footer_margin = MarginContainer.new()
@@ -280,18 +319,19 @@ func _ensure_inventory_window_template_nodes() -> void:
 		_footer_summary_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_footer_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_footer_row.add_child(_footer_summary_label)
-	_footer_summary_label.add_theme_color_override("font_color", TumanLakeUIKitScript.TEXT_SECONDARY)
+	_footer_summary_label.add_theme_color_override("font_color", InventoryStyle.TEXT_SECONDARY)
 	_footer_summary_label.add_theme_font_size_override("font_size", 12)
 	if _footer_filter_button == null or not is_instance_valid(_footer_filter_button):
 		_footer_filter_button = Button.new()
 		_footer_filter_button.name = "InventoryFooterFilterButton"
-		_footer_filter_button.text = "Фильтры"
+		_footer_filter_button.text = "Сбросить"
+		_footer_filter_button.tooltip_text = "Показать все предметы категории"
 		_footer_filter_button.focus_mode = Control.FOCUS_NONE
 		_footer_filter_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		_footer_filter_button.pressed.connect(_on_inventory_footer_filter_pressed)
 		_footer_row.add_child(_footer_filter_button)
-	_move_control_to_parent(_footer_filter_button, _footer_row)
-	TumanLakeUIKitScript.apply_action_button(_footer_filter_button, "secondary")
+	_move_control_to_parent(_footer_filter_button, _footer_panel)
+	InventoryStyle.apply_action_button(_footer_filter_button, "secondary")
 
 	for legacy_control in [main.inventory_details_card, main.inventory_tackle_card, main.inventory_item_list, main.inventory_details_label, main.inventory_tackle_label]:
 		if legacy_control != null:
@@ -330,7 +370,7 @@ func _ensure_inventory_tile_nodes() -> void:
 		main.inventory_tiles_scroll = ScrollContainer.new()
 		main.inventory_tiles_scroll.name = "InventoryTilesScroll"
 		main.inventory_tiles_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		main.inventory_tiles_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		main.inventory_tiles_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		main.inventory_tiles_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 		main.inventory_tiles_scroll.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		_grid_area.add_child(main.inventory_tiles_scroll)
@@ -348,16 +388,17 @@ func _ensure_inventory_tile_nodes() -> void:
 		main.inventory_tiles_container.name = "InventoryTilesContainer"
 		main.inventory_tiles_container.mouse_filter = Control.MOUSE_FILTER_PASS
 		main.inventory_tiles_scroll.add_child(main.inventory_tiles_container)
-	(main.inventory_tiles_container as GridContainer).columns = TumanLakeUIKitScript.MIN_GRID_COLUMNS
+	(main.inventory_tiles_container as GridContainer).columns = InventoryStyle.MIN_GRID_COLUMNS
 
 	if main.inventory_empty_label == null or not is_instance_valid(main.inventory_empty_label):
 		main.inventory_empty_label = Label.new()
 		main.inventory_empty_label.name = "InventoryEmptyLabel"
-		main.inventory_empty_label.text = "В этой категории пока пусто."
+		main.inventory_empty_label.text = "Предметы не найдены\nВыберите другую категорию или фильтр."
+		main.inventory_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		main.inventory_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		main.inventory_empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		main.inventory_empty_label.add_theme_color_override("font_color", Color(0.80, 0.92, 0.84, 0.78))
-		main.inventory_empty_label.add_theme_font_size_override("font_size", 18)
+		main.inventory_empty_label.add_theme_font_size_override("font_size", 16)
 		main.inventory_empty_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_grid_area.add_child(main.inventory_empty_label)
 	_move_control_to_parent(main.inventory_empty_label, _grid_area)
@@ -562,7 +603,7 @@ func _ensure_inventory_details_container_nodes() -> void:
 	_details_close_button.custom_minimum_size = Vector2(42.0, 34.0)
 	_details_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_details_close_button.visible = false
-	TumanLakeUIKitScript.apply_close_button(_details_close_button)
+	InventoryStyle.apply_close_button(_details_close_button)
 
 	if _details_empty_label == null or not is_instance_valid(_details_empty_label):
 		_details_empty_label = RichTextLabel.new()
@@ -757,7 +798,7 @@ func _ensure_inventory_details_container_nodes() -> void:
 func _apply_inventory_details_panel_style() -> void:
 	if _details_panel == null or not is_instance_valid(_details_panel):
 		return
-	TumanLakeUIKitScript.apply_details_panel(_details_panel)
+	InventoryStyle.apply_details_panel(_details_panel)
 
 
 func _apply_inventory_details_section_style(panel: Panel, bg_color: Color, border_color: Color) -> void:
@@ -765,15 +806,15 @@ func _apply_inventory_details_section_style(panel: Panel, bg_color: Color, borde
 		return
 	match panel.name:
 		"DetailsMetaPanel":
-			TumanLakeUIKitScript.apply_preview_panel(panel)
+			InventoryStyle.apply_preview_panel(panel)
 		"DetailsDescriptionPanel":
-			TumanLakeUIKitScript.apply_description_panel(panel)
+			InventoryStyle.apply_description_panel(panel)
 		"DetailsActionPanel":
 			panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		"DetailsBodyPanel":
 			panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		_:
-			TumanLakeUIKitScript.apply_description_panel(panel)
+			InventoryStyle.apply_description_panel(panel)
 
 
 func _set_detail_margin(margin: MarginContainer, left: int, top: int, right: int, bottom: int) -> void:
@@ -839,35 +880,44 @@ func _layout_inventory_window_template_nodes() -> void:
 		return
 	_ensure_inventory_window_template_nodes()
 	var viewport_size: Vector2 = main.get_viewport_rect().size
-	TumanLakeUIKitScript.apply_full_rect(main.inventory_panel, viewport_size)
+	InventoryStyle.apply_full_rect(main.inventory_panel, viewport_size)
 	main.inventory_panel.color = Color.TRANSPARENT
 	main.inventory_panel.z_index = main.MENU_PANEL_Z
 	if main.inventory_backdrop != null:
-		TumanLakeUIKitScript.apply_full_rect(main.inventory_backdrop, viewport_size)
+		InventoryStyle.apply_full_rect(main.inventory_backdrop, viewport_size)
 		if main.inventory_backdrop is ColorRect:
 			main.inventory_backdrop.color = Color(0.0, 0.0, 0.0, 0.72)
 		main.inventory_backdrop.z_index = main.MENU_BACKDROP_Z
 
-	var window_rect: Rect2 = TumanLakeUIKitScript.get_window_rect(viewport_size)
+	var window_rect: Rect2 = InventoryStyle.get_window_rect(viewport_size)
+	InventoryStyle.apply_full_rect(_background, viewport_size)
+	InventoryStyle.apply_full_rect(_background_dim, viewport_size)
 	_window_panel.position = window_rect.position
 	_window_panel.size = window_rect.size
 	_window_panel.z_index = main.MENU_PANEL_Z + 1
-	TumanLakeUIKitScript.apply_window(_window_panel)
+	InventoryStyle.apply_window(_window_panel)
 
-	var metrics: Dictionary = TumanLakeUIKitScript.get_metrics(window_rect.size)
+	var metrics: Dictionary = InventoryStyle.get_metrics(window_rect.size)
 	var layout: Dictionary = _get_inventory_content_layout(window_rect.size)
 	var gap: float = metrics.get("gap", 10.0)
 	var scale: float = metrics.get("scale", 1.0)
 	var sx: float = metrics.get("x_scale", 1.0)
 	var sy: float = metrics.get("y_scale", 1.0)
+	_outer_frame.position = layout.get("frame_pos", Vector2(20.0, 68.0))
+	_outer_frame.size = layout.get("frame_size", window_rect.size - Vector2(40.0, 82.0))
+	_header_icon.position = Vector2(24.0, 18.0) * scale
+	_header_icon.size = Vector2(38.0, 38.0) * scale
+	_header_summary.position = Vector2(72.0, 14.0) * scale
+	_header_summary.size = Vector2(220.0, 46.0) * scale
+	_header_summary.add_theme_font_size_override("font_size", int(14.0 * scale))
 
 	var header_pos: Vector2 = layout.get("header_pos", Vector2(16.0, 8.0))
 	var header_size: Vector2 = layout.get("header_size", Vector2(window_rect.size.x - 32.0, 38.0))
 	main.inventory_title_label.position = header_pos
 	main.inventory_title_label.size = header_size
 	main.inventory_title_label.z_index = _window_panel.z_index + 1
-	main.inventory_title_label.add_theme_font_size_override("font_size", int(clampf(26.0 * scale, 18.0, 28.0)))
-	main.inventory_title_label.add_theme_color_override("font_color", TumanLakeUIKitScript.TEXT_PRIMARY)
+	main.inventory_title_label.add_theme_font_size_override("font_size", int(clampf(28.0 * scale, 22.0, 30.0)))
+	main.inventory_title_label.add_theme_color_override("font_color", InventoryStyle.TEXT_PRIMARY)
 	var close_pos: Vector2 = layout.get("close_pos", Vector2(window_rect.size.x - 48.0, 10.0))
 	var close_size_vec: Vector2 = layout.get("close_size", Vector2(40.0, 40.0))
 	var close_dim := clampf(minf(close_size_vec.x, close_size_vec.y), 28.0, 42.0)
@@ -875,7 +925,7 @@ func _layout_inventory_window_template_nodes() -> void:
 	main.inventory_close_button.size = Vector2(close_dim, close_dim)
 	main.inventory_close_button.custom_minimum_size = main.inventory_close_button.size
 	main.inventory_close_button.z_index = _window_panel.z_index + 2
-	TumanLakeUIKitScript.apply_close_button(main.inventory_close_button)
+	InventoryStyle.apply_close_button(main.inventory_close_button)
 
 	var tab_pos: Vector2 = layout.get("tab_pos", Vector2(18.0, 54.0))
 	var tab_size: Vector2 = layout.get("tab_size", Vector2(header_size.x, 42.0))
@@ -883,7 +933,8 @@ func _layout_inventory_window_template_nodes() -> void:
 	_tab_scroll.size = tab_size
 	_tab_scroll.z_index = _window_panel.z_index + 1
 	_tab_row.position = Vector2.ZERO
-	_tab_row.add_theme_constant_override("separation", int(maxf(gap * 0.45, 3.0)))
+	var tab_gap := int(maxf(gap * 0.45, 3.0))
+	_tab_row.add_theme_constant_override("separation", tab_gap)
 	var tab_button_width: float = metrics.get("tab_button_width", 104.0)
 	var tab_button_height: float = metrics.get("tab_button_height", 36.0)
 	var tab_min_width := 0.0
@@ -893,9 +944,9 @@ func _layout_inventory_window_template_nodes() -> void:
 		button.text = title
 		button.custom_minimum_size = Vector2(tab_button_width, tab_button_height)
 		button.size = button.custom_minimum_size
-		TumanLakeUIKitScript.apply_tab_button(button, str(pair[1]) == main._inventory_category, int(clampf(12.0 * scale, 9.0, 13.0)))
+		InventoryStyle.apply_tab_button(button, str(pair[1]) == main._inventory_category, int(clampf(14.0 * scale, 12.0, 15.0)))
 		tab_min_width += tab_button_width
-	tab_min_width += maxf(float(_get_inventory_category_button_pairs().size() - 1), 0.0) * maxf(gap * 0.45, 3.0)
+	tab_min_width += maxf(float(_get_inventory_category_button_pairs().size() - 1), 0.0) * float(tab_gap)
 	_tab_row.custom_minimum_size = Vector2(maxf(tab_min_width, tab_size.x), tab_size.y)
 	_tab_row.size = Vector2(maxf(tab_min_width, tab_size.x), tab_size.y)
 
@@ -903,28 +954,28 @@ func _layout_inventory_window_template_nodes() -> void:
 	var toolbar_size: Vector2 = layout.get("toolbar_size", Vector2(header_size.x, 36.0))
 	_toolbar_panel.position = toolbar_pos
 	_toolbar_panel.size = toolbar_size
-	TumanLakeUIKitScript.apply_panel(_toolbar_panel as Panel, "filter_sort_panel", Vector4(20.0, 20.0, 20.0, 20.0))
-	_filter_row.position = Vector2.ZERO
-	_filter_row.size = Vector2(toolbar_size.x * 0.62, toolbar_size.y)
+	InventoryStyle.apply_panel(_toolbar_panel as Panel, "filter_sort_panel", Vector4(20.0, 20.0, 20.0, 20.0))
+	_filter_row.position = Vector2(6.0 * scale, (toolbar_size.y - float(metrics.get("chip_height", 32.0))) * 0.5)
 	_filter_row.add_theme_constant_override("separation", int(maxf(gap * 0.75, 5.0)))
 	var chip_width: float = metrics.get("chip_width", 78.0)
 	var chip_height: float = metrics.get("chip_height", 30.0)
+	_filter_row.size = Vector2(chip_width * float(INVENTORY_FILTERS.size()) + float(INVENTORY_FILTERS.size() - 1) * float(_filter_row.get_theme_constant("separation")), chip_height)
 	for filter_id in _filter_buttons.keys():
 		var filter_button: Button = _filter_buttons[filter_id]
 		filter_button.custom_minimum_size = Vector2(chip_width, chip_height)
 		filter_button.size = filter_button.custom_minimum_size
-		TumanLakeUIKitScript.apply_filter_button(filter_button, str(filter_id) == _inventory_filter, int(clampf(11.0 * scale, 9.0, 12.0)))
+		InventoryStyle.apply_filter_button(filter_button, str(filter_id) == _inventory_filter, int(clampf(12.0 * scale, 11.0, 13.0)))
 	_sort_label.visible = false
 	_sort_option.size = Vector2(clampf(230.0 * sx, 148.0, 230.0), chip_height)
 	_sort_option.position = Vector2(toolbar_size.x - _sort_option.size.x - 10.0 * sx, (toolbar_size.y - chip_height) * 0.5)
-	TumanLakeUIKitScript.apply_sort_option(_sort_option, int(clampf(11.0 * scale, 9.0, 12.0)))
+	InventoryStyle.apply_sort_option(_sort_option, int(clampf(12.0 * scale, 11.0, 13.0)))
 
 	var grid_pos: Vector2 = layout.get("grid_pos", Vector2(16.0, 172.0))
 	var grid_size: Vector2 = layout.get("grid_size", Vector2(560.0, 300.0))
 	_grid_area.position = grid_pos
 	_grid_area.size = grid_size
 	_grid_area.z_index = _window_panel.z_index + 1
-	TumanLakeUIKitScript.apply_panel(_grid_area, "content_panel_wide", Vector4(24.0, 24.0, 24.0, 24.0))
+	InventoryStyle.apply_panel(_grid_area, "content_panel_wide", Vector4(24.0, 24.0, 24.0, 24.0))
 
 	var details_pos: Vector2 = layout.get("details_pos", Vector2(grid_pos.x + grid_size.x + gap, grid_pos.y))
 	var details_size: Vector2 = layout.get("details_size", Vector2(260.0, grid_size.y))
@@ -933,28 +984,30 @@ func _layout_inventory_window_template_nodes() -> void:
 		_details_panel.size = details_size
 		_details_panel.custom_minimum_size = details_size
 		_details_panel.z_index = _window_panel.z_index + 1
-		TumanLakeUIKitScript.apply_details_panel(_details_panel)
+		InventoryStyle.apply_details_panel(_details_panel)
 
 	var footer_pos: Vector2 = layout.get("footer_pos", Vector2(16.0, window_rect.size.y - 58.0))
 	var footer_size: Vector2 = layout.get("footer_size", Vector2(header_size.x, 34.0))
 	_footer_panel.position = footer_pos
 	_footer_panel.size = footer_size
 	_footer_panel.z_index = _window_panel.z_index + 1
-	TumanLakeUIKitScript.apply_panel(_footer_panel, "filter_sort_panel", Vector4(20.0, 20.0, 20.0, 20.0))
+	_footer_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_footer_margin.visible = false
 	_move_control_to_parent(_footer_summary_label, _footer_panel)
 	_move_control_to_parent(_footer_pager_row, _footer_panel)
 	_move_control_to_parent(_footer_filter_button, _footer_panel)
 	var footer_inner_y := 3.0 * sy
 	var footer_inner_h := maxf(footer_size.y - 6.0 * sy, 22.0)
-	_footer_summary_label.position = Vector2(18.0 * sx, 0.0)
-	_footer_summary_label.size = Vector2(300.0 * sx, footer_size.y)
+	_footer_summary_label.position = Vector2(4.0 * sx, 0.0)
+	_footer_summary_label.size = Vector2(footer_size.x * 0.36, footer_size.y)
+	_footer_summary_label.clip_text = true
 	_footer_summary_label.add_theme_font_size_override("font_size", int(clampf(12.0 * scale, 10.0, 12.0)))
-	var footer_button_size := Vector2(clampf(178.0 * sx, 112.0, 178.0), footer_inner_h)
-	_footer_filter_button.position = Vector2(footer_size.x - footer_button_size.x - 18.0 * sx, footer_inner_y)
+	var footer_button_size := Vector2(88.0 * sx, footer_inner_h)
+	_footer_filter_button.position = Vector2(footer_size.x - footer_button_size.x, footer_inner_y)
 	_footer_filter_button.size = footer_button_size
 	_footer_filter_button.custom_minimum_size = footer_button_size
-	TumanLakeUIKitScript.apply_action_button(_footer_filter_button, "secondary", int(clampf(12.0 * scale, 10.0, 12.0)))
+	InventoryStyle.apply_action_button(_footer_filter_button, "secondary", int(clampf(12.0 * scale, 10.0, 12.0)))
+	_footer_filter_button.disabled = _inventory_filter == "all"
 	var pager_size := Vector2(clampf(360.0 * sx, 220.0, 360.0), footer_inner_h)
 	_footer_pager_row.position = Vector2((footer_size.x - pager_size.x) * 0.5, footer_inner_y)
 	_footer_pager_row.size = pager_size
@@ -966,13 +1019,13 @@ func _get_inventory_content_layout(panel_size: Vector2) -> Dictionary:
 	var window_size := panel_size
 	if _window_panel != null and is_instance_valid(_window_panel) and _window_panel.size.x > 1.0 and _window_panel.size.y > 1.0:
 		window_size = _window_panel.size
-	return TumanLakeUIKitScript.get_inventory_content_layout(window_size)
+	return InventoryStyle.get_inventory_content_layout(window_size)
 
 
 func _layout_inventory_tile_nodes() -> void:
 	var layout: Dictionary = _get_inventory_content_layout(main.inventory_panel.size)
 	var grid_size: Vector2 = layout.get("grid_size", Vector2(240.0, 180.0))
-	var metrics: Dictionary = TumanLakeUIKitScript.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
+	var metrics: Dictionary = InventoryStyle.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
 	var inset := maxf(10.0 * float(metrics.get("scale", 1.0)), 6.0)
 	var scroll_size := Vector2(maxf(grid_size.x - inset * 2.0, 120.0), maxf(grid_size.y - inset * 2.0, 80.0))
 
@@ -984,7 +1037,7 @@ func _layout_inventory_tile_nodes() -> void:
 
 	main.inventory_tiles_container.position = Vector2.ZERO
 	main.inventory_tiles_container.size = Vector2(scroll_size.x, 0.0)
-	main.inventory_tiles_container.custom_minimum_size = Vector2(scroll_size.x, 0.0)
+	main.inventory_tiles_container.custom_minimum_size = Vector2(maxf(scroll_size.x - 12.0, 1.0), 0.0)
 
 	main.inventory_empty_label.position = Vector2(inset, inset)
 	main.inventory_empty_label.size = scroll_size
@@ -1025,11 +1078,11 @@ func _rebuild_inventory_tiles() -> void:
 	for i in range(start_index, end_index):
 		page_items.append(items[i])
 
-	var metrics: Dictionary = TumanLakeUIKitScript.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
+	var metrics: Dictionary = InventoryStyle.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
 	var gap: float = maxf(8.0 * float(metrics.get("scale", 1.0)), 6.0)
 	var viewport_width: float = max(main.inventory_tiles_scroll.size.x, 240.0)
-	var columns: int = TumanLakeUIKitScript.get_grid_columns(viewport_width)
-	var card_size: Vector2 = TumanLakeUIKitScript.get_grid_card_size(viewport_width, columns, gap)
+	var columns: int = InventoryStyle.get_grid_columns(viewport_width)
+	var card_size: Vector2 = InventoryStyle.get_grid_card_size(viewport_width, columns, gap)
 	var grid := main.inventory_tiles_container as GridContainer
 	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", int(gap))
@@ -1043,7 +1096,7 @@ func _rebuild_inventory_tiles() -> void:
 
 	var rows := ceili(float(page_items.size()) / float(columns))
 	var content_height: float = max(float(rows) * card_size.y + float(maxi(rows - 1, 0)) * gap, main.inventory_tiles_scroll.size.y)
-	main.inventory_tiles_container.size = Vector2(viewport_width, content_height)
+	main.inventory_tiles_container.size = Vector2(maxf(viewport_width - 12.0, 1.0), content_height)
 	main.inventory_tiles_container.custom_minimum_size = main.inventory_tiles_container.size
 	_update_inventory_pager(page_count, items.size())
 
@@ -1063,15 +1116,16 @@ func _create_inventory_tile_card(item: Dictionary, card_size: Vector2) -> Button
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.z_index = main.inventory_panel.z_index + 4
 	card.pressed.connect(_on_inventory_tile_pressed.bind(item_id))
-	TumanLakeUIKitScript.apply_item_card(card, selected, 9)
+	card.tooltip_text = _get_item_display_name(item)
+	_apply_inventory_tile_button_style(card, item, selected)
 
-	var image_size := clampf(card_size.y * 0.38, 32.0, 42.0)
+	var image_size := 58.0
 	var image_slot := Panel.new()
 	image_slot.name = "ImageSlot"
 	image_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image_slot.position = Vector2((card_size.x - image_size) * 0.5, 7.0)
 	image_slot.size = Vector2(image_size, image_size)
-	TumanLakeUIKitScript.apply_panel(image_slot, "slot_normal", Vector4(18.0, 18.0, 18.0, 18.0))
+	InventoryStyle.apply_panel(image_slot, "slot_normal", Vector4(18.0, 18.0, 18.0, 18.0))
 	card.add_child(image_slot)
 
 	var image := TextureRect.new()
@@ -1086,15 +1140,16 @@ func _create_inventory_tile_card(item: Dictionary, card_size: Vector2) -> Button
 
 	var title := Label.new()
 	title.name = "Title"
-	title.text = _shorten_tile_text(_get_item_display_name(item), 22)
+	title.text = _get_item_display_name(item)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.position = Vector2(8.0, image_slot.position.y + image_slot.size.y + 4.0)
-	title.size = Vector2(card_size.x - 16.0, maxf(card_size.y - image_slot.position.y - image_slot.size.y - 30.0, 22.0))
-	title.add_theme_font_size_override("font_size", 9)
+	title.size = Vector2(card_size.x - 16.0, 34.0)
+	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", Color(0.88, 0.97, 0.88, 0.98) if not _is_inventory_tile_dimmed(item) else Color(0.64, 0.70, 0.68, 0.88))
 	card.add_child(title)
 
@@ -1107,7 +1162,7 @@ func _create_inventory_tile_card(item: Dictionary, card_size: Vector2) -> Button
 	type_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	type_label.position = Vector2(8.0, card_size.y - 20.0)
 	type_label.size = Vector2(card_size.x - 16.0, 14.0)
-	type_label.add_theme_font_size_override("font_size", 8)
+	type_label.add_theme_font_size_override("font_size", 10)
 	type_label.add_theme_color_override("font_color", Color(0.66, 0.82, 0.72, 0.90) if not _is_inventory_tile_dimmed(item) else Color(0.52, 0.58, 0.56, 0.86))
 	card.add_child(type_label)
 
@@ -1120,8 +1175,8 @@ func _create_inventory_tile_card(item: Dictionary, card_size: Vector2) -> Button
 		quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		quantity.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		quantity.position = Vector2(6.0, 6.0)
-		quantity.size = Vector2(32.0, 16.0)
-		TumanLakeUIKitScript.apply_badge_label(quantity, "badge_count", 8)
+		quantity.size = Vector2(38.0, 20.0)
+		InventoryStyle.apply_badge_label(quantity, "badge_count", 10)
 		quantity.add_theme_color_override("font_color", Color(0.88, 0.96, 0.86, 1.0))
 		card.add_child(quantity)
 
@@ -1132,16 +1187,18 @@ func _create_inventory_tile_card(item: Dictionary, card_size: Vector2) -> Button
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.position = Vector2(card_size.x - 54.0, 6.0)
-		badge.size = Vector2(48.0, 16.0)
-		TumanLakeUIKitScript.apply_badge_label(badge, "badge_equipped", 7)
+		badge.position = Vector2(card_size.x - 60.0, 6.0)
+		badge.size = Vector2(54.0, 20.0)
+		InventoryStyle.apply_badge_label(badge, "badge_equipped", 10)
 		card.add_child(badge)
 
 	return card
 
 
 func _apply_inventory_tile_button_style(card: Button, item: Dictionary, selected: bool) -> void:
-	TumanLakeUIKitScript.apply_item_card(card, selected, 10)
+	InventoryStyle.apply_item_card(card, selected, 12)
+	if _is_inventory_tile_dimmed(item) and not selected:
+		card.add_theme_stylebox_override("normal", InventoryStyle.flat(Color(0.040, 0.032, 0.028, 0.76), Color(0.90, 0.62, 0.38, 0.30), 8))
 
 
 func _get_inventory_tile_style(item: Dictionary, selected: bool, state: String) -> StyleBoxFlat:
@@ -1263,7 +1320,7 @@ func _show_inventory_details_empty_state() -> void:
 
 	_details_title_label.text = ""
 	_details_empty_label.visible = true
-	_details_empty_label.text = "[center][font_size=22][b]Выберите предмет[/b][/font_size]\n\n[color=#b8d7c5]Информация появится здесь[/color][/center]"
+	_details_empty_label.text = "[center]\n[font_size=18][b]Выберите предмет[/b][/font_size]\n\n[color=#b8d7c5]Характеристики, состояние\nи доступные действия\nпоявятся здесь.[/color][/center]"
 	if _details_content_scroll != null:
 		_details_content_scroll.visible = false
 	if _details_header_row != null:
@@ -1438,19 +1495,19 @@ func _position_inventory_details_popup(has_actions: bool) -> void:
 	var section_padding := 6
 	var root_separation := 5
 	var header_height := 32.0
-	var meta_height := 90.0 if compact else 104.0
+	var meta_height := 78.0 if compact else 100.0
 	var category_height := 22.0
 	var description_height := 70.0 if compact else 84.0
 	var action_height := 42.0 if has_actions else 0.0
 	var visible_gap_count := 5 if has_actions else 4
 	var fixed_height := float(outer_padding * 2) + header_height + meta_height + category_height + description_height + action_height + float(visible_gap_count * root_separation)
-	var body_height := clampf(panel_size.y - fixed_height, 68.0, 102.0)
+	var body_height := clampf(panel_size.y - fixed_height, 104.0, 140.0)
 	var icon_size := 62.0 if compact else 74.0
 	var icon_inset := 6.0
 	var title_font_size := 17 if compact else 19
-	var meta_font_size := 10 if compact else 11
-	var body_font_size := 11 if compact else 12
-	var body_bold_font_size := 12 if compact else 13
+	var meta_font_size := 12
+	var body_font_size := 13
+	var body_bold_font_size := 14
 
 	_details_panel.position = panel_pos
 	_details_panel.size = panel_size
@@ -1492,7 +1549,7 @@ func _position_inventory_details_popup(has_actions: bool) -> void:
 	if _details_close_button != null:
 		_details_close_button.z_index = main.inventory_panel.z_index + 32
 		_details_close_button.custom_minimum_size = Vector2(36.0 if compact else 42.0, 30.0 if compact else 34.0)
-		TumanLakeUIKitScript.apply_close_button(_details_close_button)
+		InventoryStyle.apply_close_button(_details_close_button)
 
 	_details_meta_panel.z_index = main.inventory_panel.z_index + 31
 	_details_meta_panel.custom_minimum_size = Vector2(0.0, meta_height)
@@ -1511,7 +1568,7 @@ func _position_inventory_details_popup(has_actions: bool) -> void:
 	_details_icon.offset_bottom = -icon_inset
 	_details_category_label.custom_minimum_size = Vector2(minf(label_width, 156.0), category_height)
 	_details_category_label.add_theme_font_size_override("font_size", meta_font_size)
-	TumanLakeUIKitScript.apply_chip_label(_details_category_label, meta_font_size)
+	InventoryStyle.apply_chip_label(_details_category_label, meta_font_size)
 	_details_status_label.custom_minimum_size = Vector2(label_width, 28.0 if compact else 42.0)
 	_details_status_label.add_theme_font_size_override("font_size", meta_font_size)
 	_details_status_label.visible = false
@@ -1555,9 +1612,9 @@ func _layout_inventory_detail_actions(action_buttons: Array) -> void:
 		return
 
 	var compact := _details_panel != null and is_instance_valid(_details_panel) and _details_panel.size.y <= 420.0
-	var button_height := 30.0 if compact else 36.0
+	var button_height := 32.0 if compact else 36.0
 	var button_width := 62.0 if compact else 86.0
-	var button_font_size := 10 if compact else 12
+	var button_font_size := 12
 
 	_details_action_row.visible = not action_buttons.is_empty()
 	for button in [main.inventory_repair_button, main.inventory_discard_button, main.inventory_equip_button]:
@@ -1575,11 +1632,11 @@ func _layout_inventory_detail_actions(action_buttons: Array) -> void:
 		button.visible = true
 		button.z_index = main.inventory_panel.z_index + 33
 		if button == main.inventory_equip_button:
-			TumanLakeUIKitScript.apply_action_button(button, "primary", button_font_size)
+			InventoryStyle.apply_action_button(button, "primary", button_font_size)
 		elif button == main.inventory_discard_button:
-			TumanLakeUIKitScript.apply_action_button(button, "danger", button_font_size)
+			InventoryStyle.apply_action_button(button, "danger", button_font_size)
 		else:
-			TumanLakeUIKitScript.apply_action_button(button, "secondary", button_font_size)
+			InventoryStyle.apply_action_button(button, "secondary", button_font_size)
 
 
 func _ensure_inventory_pager_nodes() -> void:
@@ -1641,7 +1698,7 @@ func _update_inventory_pager(page_count: int, total_count: int) -> void:
 	if not has_pages:
 		return
 
-	var metrics: Dictionary = TumanLakeUIKitScript.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
+	var metrics: Dictionary = InventoryStyle.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
 	var scale: float = metrics.get("scale", 1.0)
 	var page_button_size := Vector2(clampf(26.0 * scale, 22.0, 28.0), clampf(26.0 * scale, 22.0, 28.0))
 	_footer_pager_row.add_theme_constant_override("separation", int(maxf(5.0 * scale, 4.0)))
@@ -1649,8 +1706,8 @@ func _update_inventory_pager(page_count: int, total_count: int) -> void:
 	main.inventory_next_page_button.disabled = main._inventory_page >= page_count - 1
 	main.inventory_prev_page_button.custom_minimum_size = page_button_size
 	main.inventory_next_page_button.custom_minimum_size = page_button_size
-	TumanLakeUIKitScript.apply_square_button(main.inventory_prev_page_button, int(clampf(16.0 * scale, 12.0, 16.0)))
-	TumanLakeUIKitScript.apply_square_button(main.inventory_next_page_button, int(clampf(16.0 * scale, 12.0, 16.0)))
+	InventoryStyle.apply_square_button(main.inventory_prev_page_button, int(clampf(16.0 * scale, 12.0, 16.0)))
+	InventoryStyle.apply_square_button(main.inventory_next_page_button, int(clampf(16.0 * scale, 12.0, 16.0)))
 
 	var entries := _get_inventory_pager_entries(page_count)
 	while _page_buttons.size() < entries.size():
@@ -1673,7 +1730,7 @@ func _update_inventory_pager(page_count: int, total_count: int) -> void:
 		page_button.text = "..." if is_ellipsis else str(page_index + 1)
 		page_button.set_meta("page_index", page_index)
 		page_button.custom_minimum_size = page_button_size
-		TumanLakeUIKitScript.apply_pager_button(page_button, page_index == main._inventory_page, int(clampf(13.0 * scale, 10.0, 13.0)))
+		InventoryStyle.apply_pager_button(page_button, page_index == main._inventory_page, int(clampf(13.0 * scale, 10.0, 13.0)))
 	_move_control_to_parent(main.inventory_next_page_button, _footer_pager_row)
 	_footer_pager_row.move_child(main.inventory_prev_page_button, 0)
 	for i in entries.size():
@@ -1685,7 +1742,8 @@ func _update_inventory_pager(page_count: int, total_count: int) -> void:
 	_footer_pager_row.custom_minimum_size = Vector2(row_width, page_button_size.y)
 	_footer_pager_row.size = Vector2(row_width, page_button_size.y)
 	if _footer_panel != null and is_instance_valid(_footer_panel):
-		_footer_pager_row.position = Vector2((_footer_panel.size.x - row_width) * 0.5, (_footer_panel.size.y - page_button_size.y) * 0.5)
+		var pager_right := _footer_filter_button.position.x - 10.0 * scale
+		_footer_pager_row.position = Vector2(pager_right - row_width, (_footer_panel.size.y - page_button_size.y) * 0.5)
 
 
 func _get_inventory_pager_entries(page_count: int) -> Array:
@@ -1723,21 +1781,21 @@ func _on_inventory_page_button_pressed(button: Button) -> void:
 
 
 func _refresh_inventory_category_buttons() -> void:
-	var metrics: Dictionary = TumanLakeUIKitScript.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
-	var font_size := int(clampf(12.0 * float(metrics.get("scale", 1.0)), 9.0, 13.0))
+	var metrics: Dictionary = InventoryStyle.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
+	var font_size := int(clampf(14.0 * float(metrics.get("scale", 1.0)), 12.0, 15.0))
 	for item in _get_inventory_category_button_pairs():
 		var button: Button = item[0]
 		var category: String = item[1]
 		button.text = str(item[2])
-		TumanLakeUIKitScript.apply_tab_button(button, category == main._inventory_category, font_size)
+		InventoryStyle.apply_tab_button(button, category == main._inventory_category, font_size)
 
 
 func _refresh_inventory_filter_buttons() -> void:
-	var metrics: Dictionary = TumanLakeUIKitScript.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
-	var font_size := int(clampf(11.0 * float(metrics.get("scale", 1.0)), 9.0, 12.0))
+	var metrics: Dictionary = InventoryStyle.get_metrics(_window_panel.size if _window_panel != null and is_instance_valid(_window_panel) else main.inventory_panel.size)
+	var font_size := int(clampf(12.0 * float(metrics.get("scale", 1.0)), 11.0, 13.0))
 	for filter_id in _filter_buttons.keys():
 		var button: Button = _filter_buttons[filter_id]
-		TumanLakeUIKitScript.apply_filter_button(button, str(filter_id) == _inventory_filter, font_size)
+		InventoryStyle.apply_filter_button(button, str(filter_id) == _inventory_filter, font_size)
 
 
 func _update_inventory_footer() -> void:
@@ -1746,7 +1804,8 @@ func _update_inventory_footer() -> void:
 	var filtered_total: int = main._visible_inventory_items.size()
 	var start_index: int = clampi(main._inventory_page * INVENTORY_ITEMS_PER_PAGE, 0, filtered_total)
 	var shown_count: int = mini(INVENTORY_ITEMS_PER_PAGE, maxi(filtered_total - start_index, 0))
-	_footer_summary_label.text = "Показано %d из %d предметов" % [shown_count, _inventory_total_item_count]
+	_footer_summary_label.text = "Показано %d из %d" % [shown_count, filtered_total]
+	_header_summary.text = "Снаряжение · %d предм." % _inventory_total_item_count
 
 
 func _get_inventory_category_button_pairs() -> Array:
